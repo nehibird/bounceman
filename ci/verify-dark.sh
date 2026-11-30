@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-7 gate. A dark theme that exists is not the claim; a dark theme that can be READ
 # is. This parses the served stylesheet, resolves each theme's tokens, and computes
 # real WCAG contrast ratios for the pairs that actually appear on screen.

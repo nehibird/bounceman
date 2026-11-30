@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
+# RUNS-ON: mac   (read by ci/gate-content.sh -- do not remove)
 # R14 gate: cards are separated by a hairline, not floated on a shadow.
 #
-# Runs on TITAN, like the contrast gate and for the same reason: it needs a real browser,
-# and the VPS host is node 18.
+# Runs FROM THE MAC, like the contrast gate: it reads the source tree from the VPS over
+# ssh and drives a real browser on titan. titan is on the home network and the VPS
+# cannot reach it, so a VPS-side run only ever prints "could not read the source tree
+# from the VPS" -- which is exactly how these four went unrun.
 #
 # This is the first gate in this project that measures PIXELS. The fault it exists for --
 # `h-100` stretching every card in a row to the tallest one, so a card holding three lines

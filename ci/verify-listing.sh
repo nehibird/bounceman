@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-9 gate.
 #
 # Three claims worth proving, and none of them is "a header is clickable":

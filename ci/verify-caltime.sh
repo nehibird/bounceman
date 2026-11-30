@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R5 (and later R4) gate: what a calendar event actually says.
 #
 # The title read "Callie Hart - Mini Castle Bounce House & Slide". A month cell shows

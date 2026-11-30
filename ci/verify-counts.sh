@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-17 gate.
 #
 # The claim is that the two numbers on the customers list are TRUE -- not that they came

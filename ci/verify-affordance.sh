@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-11 gate.
 #
 # The claim is not "a CSS rule was deleted". It is that the admin no longer offers a

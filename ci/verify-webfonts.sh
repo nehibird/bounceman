@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # C-1 gate: a page may only ask for a font it actually loads.
 #
 # Three customer pages set font-family: Fredoka on their biggest text while rendering

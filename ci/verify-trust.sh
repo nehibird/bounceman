@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # S1 gate.
 #
 # The trust block has to be on the three pages that actually carry 85% of the

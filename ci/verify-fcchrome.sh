@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R17 (and later R7) gate: the calendar's chrome.
 #
 # R17: views/layouts/admin.ejs linked

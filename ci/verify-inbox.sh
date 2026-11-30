@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # Content gate for the unified inbox. Parsing is done in python, not grep:
 # the channel icons sit on their own line (grep is line-based, so a grep check
 # reports a false NEGATIVE), and a naive 24-hour-clock search hits

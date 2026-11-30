@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-19 gate: the office API's total_bookings must be the real count.
 #
 # Checked the way a consumer meets it -- over HTTP, with a scoped key -- and compared

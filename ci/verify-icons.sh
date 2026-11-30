@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-10 gate, replacing fa-check.sh (which asked the CDN stylesheet a question that no
 # longer has a CDN to answer it).
 #

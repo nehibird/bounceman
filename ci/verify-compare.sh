@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R12: a figure with no comparison is a figure you have to think about.
 #
 # There were roughly 24 numbers on this dashboard and exactly ONE had a reference point.

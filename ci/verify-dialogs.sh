@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-2 gate. Two claims: no native dialog is left in the admin, and the replacement
 # actually behaves like one (resolves yes/no, returns the typed value, Escape means no).
 # The behaviour half is RUN, not inspected -- a dialog that renders but never resolves

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R1 (and later R2) gate: how blocked dates reach the calendar.
 #
 # Two faults, and the second is the one that mattered.

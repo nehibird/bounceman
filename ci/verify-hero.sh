@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # V2 gate. The claim is that the four biggest numbers now decide something, and that
 # they are the RIGHT numbers -- so each is checked against what the app itself computes,
 # not just against its own label.

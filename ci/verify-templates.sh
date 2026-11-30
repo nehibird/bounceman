@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # Every view must COMPILE. Added on R7, 2026-11-18, for a bug I made.
 #
 # R7 added a comment to calendar.ejs using EJS delimiters. The whole file is a single

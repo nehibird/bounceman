@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-20 gate: a CSS rule that selects an element the markup cannot contain.
 #
 # P2-10 replaced every <i> in the admin with an <svg> and left eight rules selecting

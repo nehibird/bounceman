@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P0-3 content gate. The item's acceptance is "searching a known customer surname
 # returns their booking" -- so that is asserted against real rows, not a fixture.
 set -uo pipefail

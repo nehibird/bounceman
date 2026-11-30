@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R10: a control that writes a value a cron overwrites.
 #
 # The dashboard carried a "Credit Card Debt" card showing the same figure the Chase

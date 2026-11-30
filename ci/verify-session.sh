@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P0-5b gate.
 #
 # This decides whether a deposit counts as paid, so the gate has to prove more than

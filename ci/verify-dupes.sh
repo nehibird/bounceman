@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R9: no figure may be shouted twice on the dashboard.
 #
 # Safe to Spend was in a card at the top of the page AND in 32px type in the bank panel

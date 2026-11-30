@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # V4 gate. Defaulting to "upcoming" hides 75 of 78 rows, so the burden is to prove
 # nothing is lost: the counts are honest, the other scopes still reach everything, and
 # a status filter does not land you on an empty screen.

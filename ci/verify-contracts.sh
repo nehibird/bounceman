@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P0-6 content gate. The point of this item is that "unsigned contracts" stops counting
 # things nobody can act on, and that an unsigned one has a button rather than just a
 # number. Both are asserted against the real database.
@@ -50,7 +51,13 @@ const one = db.prepare(
   "SELECT b.id, b.booking_number FROM contracts ct JOIN bookings b ON b.id = ct.booking_id " +
   "WHERE ct.signed = 0 AND b.event_date >= date('now') " +
   "AND b.status NOT IN ('cancelled','declined') ORDER BY b.event_date LIMIT 1"
-).get();
+// `.get()` returns UNDEFINED when there is no row, and JSON.stringify DROPS a key whose
+// value is undefined -- so the moment the business had zero actionable unsigned
+// contracts the `one` key vanished from the truth object entirely and every reader of
+// it died with KeyError: 'one'. This gate had been crashing instead of gating, silently,
+// because the 5b sweep only greps for a *_FAILED= line and a crash prints none.
+// Coerce to null so the key always exists.
+).get() || null;
 const signed = db.prepare(
   "SELECT b.id FROM contracts ct JOIN bookings b ON b.id = ct.booking_id WHERE ct.signed = 1 LIMIT 1"
 ).get();
@@ -62,7 +69,7 @@ TRUTH=$(cat "$WORK/truth.json")
 echo "truth: $TRUTH"
 echo
 
-UNSIGNED_ID=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);print((d['one'] or {}).get('id',''))" "$TRUTH")
+UNSIGNED_ID=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);print((d.get('one') or {}).get('id',''))" "$TRUTH")
 SIGNED_ID=$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['signedBookingId'] or '')" "$TRUTH")
 
 fetch "/admin" > "$WORK/dash.html"
@@ -118,7 +125,7 @@ if live > 0:
 else:
     check('no alert when nothing is actionable', 'bm-alert' not in dash)
 
-if truth['one']:
+if truth.get('one'):
     uns, _ = text('unsigned.html')
     check('unsigned booking offers Send for signature', 'Send for signature' in uns)
     check('...posting to the send route',
@@ -131,7 +138,7 @@ if truth['signedBookingId']:
 
 check('the outcome is reported back to the operator',
       'sent=' not in dash and "searchParams.delete('sent')" in open(os.path.join(work, 'unsigned.html')).read()
-      if truth['one'] else True)
+      if truth.get('one') else True)
 
 print()
 print('CONTRACTS_FAILED=%d' % fails)

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-5 gate. A breadcrumb is only useful if the parent link actually goes to the parent,
 # and only honest if the last entry is the page you are on. Both are checked by
 # following the links, not by reading them.

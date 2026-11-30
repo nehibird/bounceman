@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-8 gate. The claim is not "there is an empty state" -- it is that an empty list
 # tells you WHICH kind of empty it is. A filtered list must offer a way back; a
 # genuinely empty one must offer the thing that fills it. Telling a person with 78

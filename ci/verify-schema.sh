@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # S2 gate.
 #
 # AI-answer readiness is "allowed crawlers, concrete facts up front, consistent

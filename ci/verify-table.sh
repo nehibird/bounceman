@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # V3 gate. Each of the item's six asks is one assertion, checked against the rendered
 # table with real rows behind it.
 set -uo pipefail

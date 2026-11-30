@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # V1 gate. A font change is only real if the browser is actually served it, so this
 # asks the running candidate for the stylesheet and the pages, not the source tree.
 set -uo pipefail

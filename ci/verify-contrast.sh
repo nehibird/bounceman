@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: mac   (read by ci/gate-content.sh -- do not remove)
 # P2-15 gate: contrast, measured by axe-core, on titan.
 #
 # This one runs on TITAN and not on the VPS, for the same reason the browser suite does:

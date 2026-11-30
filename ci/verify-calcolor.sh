@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R3 gate: the calendar's legend and the calendar itself must be the same colours.
 #
 # They were not. The chips were drawn from the D0 tokens remapped onto Bootstrap's

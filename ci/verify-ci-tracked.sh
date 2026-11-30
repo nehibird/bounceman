@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R22: the gates themselves must be in version control.
 #
 # Until 2026-11-18 the entire suite lived as loose files in /root/bounceman-ci on the VPS

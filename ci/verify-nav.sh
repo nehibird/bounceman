@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-3 gate. Collapsing a nav is only an improvement if nothing became unreachable, so
 # most of this is about reachability: every destination still has a link, the group
 # holding the current page opens on arrival, and the three moved items are still there.

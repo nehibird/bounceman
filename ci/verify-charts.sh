@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-1 gate. A chart draws to canvas, so there is no DOM to assert against. What CAN be
 # asserted: no literal colour reaches the page, the theme is loaded before the charts
 # that need it, chart.js is pinned once rather than twice, and the theme's own colour

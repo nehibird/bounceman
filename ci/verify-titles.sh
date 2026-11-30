@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R18: no admin page may print its own name twice.
 #
 # The header has carried the page name as a breadcrumb since P2-5. Four views went on

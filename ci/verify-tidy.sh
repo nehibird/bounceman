@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R11 (and later R15) gate: figures a person should not have to decode.
 #
 # The dashboard rendered "SALES TAX OWED  $-350.72" in green -- a negative number, with a

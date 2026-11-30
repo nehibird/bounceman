@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P0-7 content gate. Two claims to prove: the actions are at the TOP of the document,
 # and a zero count renders nothing at all rather than a yellow alarm.
 set -uo pipefail

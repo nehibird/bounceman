@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # V8 gate. The bug here was that assigning crew silently did nothing -- the markup, the
 # route and the column each used a different name. So this does not inspect HTML and
 # call it proven: it POSTS an assignment, reads the row back, and reloads the page to

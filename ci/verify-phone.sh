@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-18 gate.
 #
 # Two claims, and the second is the one that could hurt someone:

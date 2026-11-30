@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P0-2 content gate. A 200 on /admin/delivery proves nothing about whether the Today
 # screen answers "what am I doing today" -- these assertions do.
 #

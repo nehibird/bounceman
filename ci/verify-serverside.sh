@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # The gate that should have existed before P2-1.
 #
 # Every admin view is `include('../layouts/admin', { body: `...`, scripts: `...` })`.

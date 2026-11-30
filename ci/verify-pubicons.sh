@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # C-2 gate: the same question asked of the CUSTOMER site.
 # (The admin's equivalent is verify-icons.sh; this is its twin, because the failure is
 # identical -- a <use> pointing at a symbol that is not there draws nothing at all.)

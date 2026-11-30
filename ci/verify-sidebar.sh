@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # P2-6 gate. The behaviour is a browser interaction, so this checks the parts that can
 # be checked without one: the element exists, every dismissal path is wired, the
 # breakpoints on the button and the stylesheet agree, and the backdrop cannot survive

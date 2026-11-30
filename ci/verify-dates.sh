@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # V7 gate. Two claims: no ISO date is rendered to a person anywhere in the admin, and
 # there is exactly ONE time formatter in the codebase.
 set -uo pipefail

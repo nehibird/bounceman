@@ -1,4 +1,5 @@
 #!/bin/bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # R16 -- the by-unit grid.
 #
 # What this gate exists to catch, in order of how badly each one burned:

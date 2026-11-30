@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # V5 gate. The claim is that every button in the admin is one of four roles. That is a
 # claim about the STYLESHEET the browser gets, and about where the destructive one sits,
 # so both are checked against what is served.

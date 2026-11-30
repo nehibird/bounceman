@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
 # V6 gate. The page must name the person, carry exactly ONE filled primary, and pick
 # the right one for the booking in front of it -- so this checks three bookings in
 # different states, not one.
