@@ -1,7 +1,6 @@
 <%- include('../layouts/public', { body: `
 
 ${(function() {
-  var escJson = function(obj) { return JSON.stringify(obj).replace(/</g, '\\u003c'); };
   var qa = [
     { q: "How much does it cost to rent a bounce house in Kay County, OK?", a: "Bounce house and water slide rentals from Bounce Man start at $125 for a 4-hour rental in Kay County, OK. Standard bounce houses and combo units run $125 to $300, and premium water slides and obstacle courses are $300 to $375 for 4 hours (full-day rates are $175 to $450). Every price includes FREE delivery across Kay County, professional setup, takedown, and sanitizing. You can see exact pricing for each unit on its equipment page and get an instant total at checkout." },
     { q: "How far in advance should I book?", a: "We recommend booking at least 1-2 weeks in advance, especially during peak season (May through September). Weekends fill up fast, and popular units like our water slides can be booked out weeks ahead. That said, if you need something last minute, give us a call — we will do our best to accommodate you!" },
@@ -20,19 +19,9 @@ ${(function() {
     { q: "How do I clean up after the event?", a: "You do not have to! We handle all the cleanup. When your rental time is up, our team returns to deflate, pack up, and haul everything away. The only thing we ask is that you remove any debris, food, or personal items from inside the inflatable before we arrive for pickup. We take care of the rest." }
   ];
 
-  var schema = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: qa.map(function(item) {
-      return {
-        '@type': 'Question',
-        name: item.q,
-        acceptedAnswer: { '@type': 'Answer', text: item.a }
-      };
-    })
-  };
-
-  return '<script type="application/ld+json">' + escJson(schema) + '</script>';
+  // S2: one builder, in lib/helpers.js, shared with / and the unit pages. This page
+  // keeps its own fifteen questions; only the schema construction moved.
+  return faqJsonLd(qa);
 })()}
 
 <!-- FAQ Hero -->

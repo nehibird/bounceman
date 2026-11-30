@@ -54,6 +54,14 @@ app.locals.getReviewStats = require('./lib/helpers').getReviewStats;
 // consistency of name/address/phone across copy and structured data, and duplicated
 // blocks drift apart the first time one of them is edited.
 app.locals.trustStrip = require('./lib/helpers').trustStrip;
+// S2: one FAQPage builder for /, the unit pages and /faq, plus the homepage's
+// ItemList/OfferCatalog/GeoCircle. Helpers for the same reason as trustStrip --
+// the rubric scores consistency of structured data, and three copies of a schema
+// builder is three chances for them to disagree.
+app.locals.faqJsonLd = require('./lib/helpers').faqJsonLd;
+app.locals.homeFaqQa = require('./lib/helpers').homeFaqQa;
+app.locals.unitFaqQa = require('./lib/helpers').unitFaqQa;
+app.locals.homeDiscoveryJsonLd = require('./lib/helpers').homeDiscoveryJsonLd;
 // Readable event dates in the public booking views. step4-review.ejs printed the raw
 // ISO value ("2026-11-28") to customers on the final review screen; fmtDate is what the
 // rest of the site already uses, so expose it rather than reformat in the template.

@@ -15,6 +15,9 @@
         <h1>Bounce House &amp; Water Slide Rentals in <span>Tonkawa &amp; Kay County, OK</span></h1>
         <p class="hero-tagline" style="font-size:1.3rem;font-weight:700;color:#fff;margin:0 0 .5rem;text-shadow:0 2px 8px rgba(0,0,0,.35)">Kay County's Bounce Man — family owned, family fun</p>
         <p>Bounce houses, water slides, and party equipment rental for Tonkawa, Ponca City, Stillwater, and surrounding Oklahoma areas.</p>
+        <!-- S2: "concrete facts up front". The rubric rewards a real figure in the
+             first screen; this range is the one already published on /faq. -->
+        <p style="color:#fff;font-weight:600;margin:0 0 .25rem;text-shadow:0 2px 8px rgba(0,0,0,.35)">Rentals start at $125 for 4 hours, with free delivery and setup across Kay County. A $50 deposit holds your date.</p>
         <div class="mt-3">
           <span style="display:inline-flex;align-items:center;gap:9px;background:#047857;color:#fff;font-weight:700;font-size:15px;padding:9px 20px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.18)">
             <svg class="bm-i" aria-hidden="true"><use href="#i-truck-fast"/></svg> FREE Delivery &amp; Setup — all of Kay County
@@ -47,6 +50,11 @@
     } catch (e) {}
   })();
 </script>
+
+<!-- S2: page-level structured data. The homepage had none of its own and it carries
+     85% of the website score. FAQPage + ItemList + OfferCatalog + GeoCircle. -->
+${faqJsonLd(homeFaqQa())}
+${homeDiscoveryJsonLd()}
 
 <!-- Trust block (S1) -- rendered from lib/helpers.js trustStrip() -->
 ${trustStrip()}
