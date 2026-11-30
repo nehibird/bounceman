@@ -58,6 +58,34 @@ fetch() { curl -s --max-time 25 -H "Cookie: token=$TOKEN" "http://127.0.0.1:$POR
 fetch "/admin/delivery?date=$PROBE_DATE" > /tmp/bm-today-busy.html
 fetch "/admin/delivery?date=2026-11-18"  > /tmp/bm-today-empty.html
 
+# G2: the money and the contract/crew state are read from the DATABASE for PROBE_DATE,
+# not hardcoded. The previous version asserted "855.89" and the three stop balances that
+# made it up, plus "exactly one unsigned" and "two signed". All of that was true on the
+# day it was written and all of it expired the moment the balances were collected, the
+# contracts were signed and the crew was assigned -- which is what a completed Saturday
+# looks like. Eight assertions were failing against a perfectly healthy page.
+docker exec "$NAME" node -e '
+const D = require("/app/node_modules/better-sqlite3");
+const d = new D("/app/data/bounceman.db", { readonly: true });
+const date = process.argv[1];
+const rows = d.prepare(
+  "SELECT b.id, b.balance_due, b.assigned_crew, " +
+  "  (SELECT COUNT(*) FROM contracts c WHERE c.booking_id = b.id AND c.signed = 1) AS signed, " +
+  "  (SELECT COUNT(*) FROM contracts c WHERE c.booking_id = b.id AND c.signed = 0) AS unsigned " +
+  "FROM bookings b WHERE b.event_date = ? AND b.status NOT IN (?,?) " +
+  "ORDER BY b.delivery_route_order, b.setup_time"
+).all(date, "cancelled", "declined");
+const bal = rows.map(r => Number(r.balance_due || 0));
+process.stdout.write(JSON.stringify({
+  date: date,
+  stops: rows.length,
+  balances: bal,
+  total: bal.reduce((a, b) => a + b, 0),
+  signed: rows.reduce((a, r) => a + r.signed, 0),
+  unsigned: rows.reduce((a, r) => a + r.unsigned, 0),
+  anyNoCrew: rows.some(r => !r.assigned_crew || !String(r.assigned_crew).trim())
+}));' "$PROBE_DATE" > /tmp/bm-today-truth.json
+
 # --- the Saturday landing -------------------------------------------------------
 # Today's weekday decides what is observable here, so say which half actually ran
 # rather than implying the whole thing was exercised.
@@ -96,7 +124,7 @@ console.log((hits.length === 1 ? "ok    " : "FAIL  ") +
 echo
 
 python3 - <<'PY'
-import re, sys, html
+import json, re, sys, html
 
 busy  = open('/tmp/bm-today-busy.html').read()
 empty = open('/tmp/bm-today-empty.html').read()
@@ -130,21 +158,33 @@ check('no 24-hour clock in rendered text', not bare, str(bare[:4]))
 # --- the money. The standing rule is the balance is collected AT DELIVERY, so the
 #     screen must say that, and the figure must be the real sum.
 check('labelled as collected at delivery', 'to collect at delivery' in btext.lower())
-# 223.96 + 466.94 + 164.99 = 855.89
-check('day total is the real sum', '855.89' in btext, 'expect 855.89')
-for amt in ('223.96', '466.94', '164.99'):
-    check('per-stop balance ' + amt, amt in btext)
+truth = json.load(open('/tmp/bm-today-truth.json'))
+money = lambda v: '%.2f' % float(v)
 
-# --- contract state is visible, and the one unsigned booking is called out
-check('unsigned contract flagged', 'Contract NOT signed' in busy)
-check('exactly one unsigned on this day',
-      busy.count('Contract NOT signed') == 1,
-      str(busy.count('Contract NOT signed')))
-check('signed contracts also shown',
-      busy.count('Contract signed') == 2, str(busy.count('Contract signed')))
+# The relationship, not the figure: the page must show the DATABASE's balance for each
+# stop and the DATABASE's sum for the day. When a day is fully collected every balance
+# is 0.00 and this is a weak assertion by nature -- that is honest, and it still catches
+# the thing that matters, a page showing a stale number.
+check('day total is the DB sum for ' + truth['date'],
+      money(truth['total']) in btext, 'expect ' + money(truth['total']))
+for amt in [money(b) for b in truth['balances']]:
+    check('per-stop balance ' + amt + ' is shown', amt in btext)
 
-# --- crew is honest rather than blank
-check('unassigned crew stated, not blank', 'Nobody assigned' in busy)
+# --- contract state is visible, and the counts match the database
+page_unsigned = busy.count('Contract NOT signed')
+page_signed = busy.count('Contract signed') - page_unsigned  # 'Contract signed' is a substring
+check('unsigned contracts shown match the DB',
+      page_unsigned == truth['unsigned'],
+      'page %d, db %d' % (page_unsigned, truth['unsigned']))
+check('signed contracts shown match the DB',
+      page_signed == truth['signed'],
+      'page %d, db %d' % (page_signed, truth['signed']))
+
+# --- crew is honest rather than blank, in BOTH directions
+check('crew state matches the DB (blank is stated, assigned is not faked)',
+      ('Nobody assigned' in busy) == bool(truth['anyNoCrew']),
+      'page says Nobody assigned=%s, db missing crew=%s'
+      % ('Nobody assigned' in busy, bool(truth['anyNoCrew'])))
 
 # --- address is actionable
 check('address links to maps', 'google.com/maps/search' in busy)

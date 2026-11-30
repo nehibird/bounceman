@@ -133,8 +133,16 @@ check('the headline count is the TOTAL, not the page size',
       re.search(r'\d+ customers? found', page('cust-p1')).group(0))
 check('the pager says what you are looking at',
       'Showing 1&ndash;50 of %d rows' % total in page('cust-p1'))
+# G2: this hardcoded "Page 2 of 2" and "Showing 51-91" while every neighbouring check
+# derived from `total`. It broke on the 92nd customer. The behaviour being protected is
+# the CLAMP -- page=9999 must land on the last page rather than error -- so derive it.
+_pages = max(1, -(-total // 50))
+_first = (_pages - 1) * 50 + 1
 check('a page past the end lands on the last page, not an error',
-      'Page 2 of 2' in page('cust-far') and 'Showing 51&ndash;91' in page('cust-far'))
+      ('Page %d of %d' % (_pages, _pages)) in page('cust-far')
+      and ('Showing %d&ndash;%d' % (_first, total)) in page('cust-far'),
+      'expect Page %d of %d and Showing %d-%d of %d'
+      % (_pages, _pages, _first, total, total))
 
 # ---- 3. an unknown sort key cannot reach the SQL
 b = page('cust-bogus')

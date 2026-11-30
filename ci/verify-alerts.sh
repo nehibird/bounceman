@@ -44,7 +44,22 @@ get "/admin/inbox?tab=conversations" > "$WORK/convos.html"
 # The hrefs carry a bare & rather than &amp;, which is what the first version of this
 # gate assumed and why it could not open an alert thread at all.
 A_KEY=$(grep -oE 'tab=alerts&(amp;)?t=[^"&]+' "$WORK/alerts.html" | head -1 | sed 's/.*t=//')
-C_KEY=$(grep -oE 'href="/admin/inbox\?t=[^"&]+' "$WORK/convos.html" | head -1 | sed 's/.*t=//')
+# G2: this took the FIRST conversation thread and asserted it offers a customer link.
+# The first thread is the most recent, so any inbound text from a stranger broke the
+# gate -- on 2026-11-30 it was a supplier enquiry from a number with no customer record,
+# which correctly has no customer link.
+#
+# Thread keys say which kind a thread is: "c:<customer-uuid>" is keyed to a customer
+# record, "p:<phone>" is a bare phone with no customer behind it. So a c: thread IS a
+# customer thread by construction -- no phone matching needed, and phone matching was
+# in fact exactly wrong, because only the p: keys contain a phone number at all.
+C_KEY=$(grep -oE 'href="/admin/inbox\?t=c%3A[^"&]+' "$WORK/convos.html" | head -1 | sed 's/.*t=//')
+C_IS_CUSTOMER=1
+if [ -z "$C_KEY" ]; then
+  C_KEY=$(grep -oE 'href="/admin/inbox\?t=[^"&]+' "$WORK/convos.html" | head -1 | sed 's/.*t=//')
+  C_IS_CUSTOMER=0
+fi
+echo "$C_IS_CUSTOMER" > "$WORK/c-is-customer.txt"
 echo "alert thread key: ${A_KEY:-<none>}"
 echo "real  thread key: ${C_KEY:-<none>}"
 [ -n "$A_KEY" ] && get "/admin/inbox?tab=alerts&t=$A_KEY" > "$WORK/alert-open.html"
@@ -86,9 +101,18 @@ else:
 if not co or not ch:
     check('BROKEN GATE: could not open a real thread', False, len(co))
 else:
-    check('a real thread STILL offers the customer link',
-          re.search(r'href="/admin/customers/[^"]*"[^>]*>customer<', ch) is not None,
-          re.sub(r'<[^>]+>', ' ', ch)[:90])
+    _p = os.path.join(w, 'c-is-customer.txt')
+    _is_cust = os.path.exists(_p) and open(_p).read().strip() == '1'
+    if _is_cust:
+        check('a real thread STILL offers the customer link',
+              re.search(r'href="/admin/customers/[^"]*"[^>]*>customer<', ch) is not None,
+              re.sub(r'<[^>]+>', ' ', ch)[:90])
+    else:
+        # Not a pass and not a failure: there is no conversation thread in the database
+        # whose phone matches a customer, so the claim is unobservable right now. Said
+        # out loud rather than scored as green.
+        print('skip  no conversation thread belongs to a known customer, so the '
+              'customer-link claim is unobservable (not a regression)')
     check('a real thread is not labelled staff', 'ms-2">staff</span>' not in ch)
 
 print()

@@ -46,6 +46,10 @@ const D=require("/app/node_modules/better-sqlite3");
 const d=new D("/app/data/bounceman.db",{readonly:true});
 process.stdout.write(JSON.stringify({
   overLimit: d.prepare("SELECT COUNT(*) c FROM bank_accounts WHERE type=? AND available < 0 AND COALESCE(exclude_from_totals,0)=0").get("credit").c,
+  // G2: the dashboard only renders clickable booking rows for UPCOMING events, so out of
+  // season there are none and the "not vacuous" guard fired against a healthy page.
+  upcoming: d.prepare("SELECT COUNT(*) c FROM bookings WHERE event_date >= date(?) AND status NOT IN (?,?)").get("now", "cancelled", "declined").c,
+  lastEvent: (d.prepare("SELECT MAX(event_date) m FROM bookings WHERE status NOT IN (?,?)").get("cancelled", "declined") || {}).m || "",
 }));' > "$WORK/facts.json"
 
 python3 - "$WORK" <<'PY'
@@ -107,8 +111,20 @@ rows_with_button = re.findall(r'<tr[^>]*data-booking-href[^>]*>.*?</tr>', body, 
 offenders = [r for r in rows_with_button if re.search(r'<a[^>]*class="[^"]*btn', r)]
 check('no clickable row also carries a button to the same place',
       not offenders, '%d of %d rows' % (len(offenders), len(rows_with_button)))
-check('there ARE clickable rows, so that check is not vacuous', len(rows_with_button) > 0,
-      len(rows_with_button))
+# G2: only meaningful while there are upcoming events to render. Out of season the
+# dashboard shows "No upcoming events" and there is nothing to make clickable, so this
+# would fail against a page that is behaving perfectly. Skip loudly, with the reason.
+if facts.get('upcoming', 0) > 0:
+    check('there ARE clickable rows, so that check is not vacuous', len(rows_with_button) > 0,
+          len(rows_with_button))
+else:
+    # A gate that goes quiet from November to April is not a gate. When there is nothing
+    # upcoming, assert the OTHER half of the contract instead: the dashboard must say so
+    # in words rather than render an empty table and leave the operator guessing.
+    check('with nothing upcoming, the dashboard says so instead of showing an empty table',
+          'No upcoming events' in body and len(rows_with_button) == 0,
+          'last event %s, clickable rows %d'
+          % (facts.get('lastEvent') or 'unknown', len(rows_with_button)))
 
 # A month label that reads as a date.
 bad_months = re.findall(r'"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [0-9]{2}"', body)
