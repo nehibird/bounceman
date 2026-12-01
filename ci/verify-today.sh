@@ -30,7 +30,7 @@ SECRET="throwaway-$(date +%s)"
 docker run -d --name "$NAME" -p 127.0.0.1:$PORT:3200 \
   -v "$WORK/data":/app/data \
   -v "$WORK/uploads":/app/uploads \
-  -e NODE_ENV=production \
+  -e NODE_ENV=production -e TZ=America/Chicago \
   -e DB_PATH=/app/data/bounceman.db \
   -e JWT_SECRET="$SECRET" \
   -e SARAH_API_KEY=gate-not-a-real-key \

@@ -32,7 +32,7 @@ cp /opt/bounceman/data/bounceman.db "$WORK/pristine.db"
 
 docker run -d --name "$NAME" -p 127.0.0.1:3293:3200 \
   -v "$WORK/data":/app/data -v "$WORK/uploads":/app/uploads \
-  -e NODE_ENV=production -e DB_PATH=/app/data/bounceman.db -e JWT_SECRET=throwaway \
+  -e NODE_ENV=production -e TZ=America/Chicago -e DB_PATH=/app/data/bounceman.db -e JWT_SECRET=throwaway \
   -e SARAH_API_KEY=gate-not-a-real-key -e BANK_SYNC_API_KEY=gate-not-a-real-key \
   "$IMG" >/dev/null || { echo "BROKEN GATE: container would not start"; exit 1; }
 for _ in $(seq 1 40); do curl -s -o /dev/null --max-time 3 "http://127.0.0.1:3293/" && break; sleep 1; done

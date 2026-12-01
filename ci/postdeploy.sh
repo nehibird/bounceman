@@ -80,6 +80,35 @@ else
 fi
 
 echo
+echo
+echo "=== production is on Chicago time ==="
+# R32: every date boundary in the admin is computed by bare dayjs(), which reads the
+# process clock -- so correctness depends entirely on TZ=America/Chicago, set in
+# docker-compose.yml:21. A gate container without it computes "today" and "this month"
+# in UTC, which from 6pm Chicago is already tomorrow and on the 30th is already next
+# month. That is what reddened verify-compare.sh at 19:08 on 2026-11-30 while production
+# was correct the whole time.
+#
+# The 38 gate containers now pass TZ explicitly, which fixes the false alarm -- and
+# creates the inverse hazard: if TZ were ever dropped from compose, the gates would stay
+# green while production silently shifted every date by a day. So assert it HERE, against
+# the thing that actually serves customers.
+PROD_TZ=$(docker exec bounceman-web-1 sh -c 'echo "$TZ"' 2>/dev/null | tr -d '\r\n')
+PROD_MONTH=$(docker exec bounceman-web-1 node -e 'process.stdout.write(require("/app/node_modules/dayjs")().startOf("month").format("YYYY-MM-DD"))' 2>/dev/null)
+EXPECT_MONTH=$(TZ=America/Chicago date +%Y-%m-01)
+if [ "$PROD_TZ" = "America/Chicago" ]; then
+  echo "ok    production container TZ is America/Chicago"
+else
+  echo "FAIL  production container TZ is [$PROD_TZ], not America/Chicago -- every admin date boundary is wrong"
+  fails=$((fails+1))
+fi
+if [ "$PROD_MONTH" = "$EXPECT_MONTH" ]; then
+  echo "ok    production computes this month as $PROD_MONTH"
+else
+  echo "FAIL  production computes this month as [$PROD_MONTH], Chicago says $EXPECT_MONTH"
+  fails=$((fails+1))
+fi
+
 echo "=== the customer site is still up ==="
 PUB=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://bouncemanrentals.com/)
 [ "$PUB" = "200" ] && echo "ok    / -> 200" || { echo "FAIL  / -> $PUB"; fails=$((fails+1)); }

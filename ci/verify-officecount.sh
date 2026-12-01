@@ -26,7 +26,7 @@ cp /opt/bounceman/data/bounceman.db "$WORK/data/bounceman.db"
 
 docker run -d --name "$NAME" -p 127.0.0.1:$PORT:3200 \
   -v "$WORK/data":/app/data -v "$WORK/uploads":/app/uploads \
-  -e NODE_ENV=production -e DB_PATH=/app/data/bounceman.db -e JWT_SECRET=throwaway \
+  -e NODE_ENV=production -e TZ=America/Chicago -e DB_PATH=/app/data/bounceman.db -e JWT_SECRET=throwaway \
   -e SARAH_API_KEY=gate-not-a-real-key -e BANK_SYNC_API_KEY=gate-not-a-real-key \
   -e OFFICE_API_KEY="$KEY" \
   "$IMG" >/dev/null || { echo "BROKEN GATE: container would not start"; exit 1; }

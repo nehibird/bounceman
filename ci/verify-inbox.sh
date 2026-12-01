@@ -15,7 +15,7 @@ cp /opt/bounceman/data/bounceman.db "$WORK/data/bounceman.db"; chmod -R 777 "$WO
 docker rm -f "$NAME" >/dev/null 2>&1
 docker run -d --name "$NAME" -p 127.0.0.1:$PORT:3200 \
   -v "$WORK/data":/app/data -v "$WORK/uploads":/app/uploads \
-  -e NODE_ENV=production -e DB_PATH=/app/data/bounceman.db -e JWT_SECRET="$SECRET" \
+  -e NODE_ENV=production -e TZ=America/Chicago -e DB_PATH=/app/data/bounceman.db -e JWT_SECRET="$SECRET" \
   -e SARAH_API_KEY=x -e BANK_SYNC_API_KEY=x bounceman-web:candidate >/dev/null
 for i in $(seq 1 40); do c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/auth/login"||true); [ "$c" = 200 ] && break; sleep 1; done
 TOKEN=$(docker exec "$NAME" node -e 'const j=require("jsonwebtoken");process.stdout.write(j.sign({id:"v",email:"v@t.local",name:"V",role:"admin"},process.env.JWT_SECRET,{expiresIn:"10m"}))')

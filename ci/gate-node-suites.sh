@@ -25,7 +25,7 @@ echo
 
 fails=0; assertions=0
 for t in $SUITES; do
-  out=$(docker run --rm -v /opt/bounceman/tests:/app/tests:ro -e NODE_ENV=test \
+  out=$(docker run --rm -v /opt/bounceman/tests:/app/tests:ro -e NODE_ENV=test -e TZ=America/Chicago \
         bounceman-web:candidate node "tests/$t.test.js" 2>&1)
   rc=$?
   n=$(printf '%s\n' "$out" | grep -cE '(^|[[:space:]])PASS([[:space:]]|:)' || true)
