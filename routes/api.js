@@ -339,9 +339,9 @@ router.get('/calendar-events', (req, res) => {
 // Dashboard stats (for AJAX refresh)
 router.get('/stats', (req, res) => {
   const db = getDb();
-  const dayjs = require('dayjs');
-  const today = dayjs().format('YYYY-MM-DD');
-  const monthStart = dayjs().startOf('month').format('YYYY-MM-DD');
+  const { dayjs, nowCT } = require('../lib/ct');  // R33
+  const today = nowCT().format('YYYY-MM-DD');
+  const monthStart = nowCT().startOf('month').format('YYYY-MM-DD');
 
   res.json({
     todayBookings: db.prepare('SELECT COUNT(*) as c FROM bookings WHERE event_date = ?').get(today).c,

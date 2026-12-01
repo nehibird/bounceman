@@ -64,7 +64,14 @@ check('four hero cards render', len(labels) == 4, got)
 check('card 1 is Safe to Spend', len(got) > 0 and got[0] == 'Safe to Spend', got[:1])
 check('card 2 is Net Liquid Position', len(got) > 1 and got[1] == 'Net Liquid Position', got[1:2])
 check('card 3 is Still Owed to You', len(got) > 2 and got[2] == 'Still Owed to You', got[2:3])
-check('card 4 is Month Revenue', len(got) > 3 and got[3] == 'Month Revenue', got[3:4])
+# R33 2026-11-30: this said 'Month Revenue'. Nehemiah's decision was to keep the
+# created_at maths and RENAME the label, because summing by created_at reads as
+# earned revenue when it is really 'how much did we sell this month' -- by event_date
+# the same window is $2,519.43 across 9 bookings, not $1,693.18 across 6. The card is
+# now 'Booked This Month'. The assertion is updated because the behaviour changed on
+# purpose, not to make a failure disappear: the figure itself is unchanged, verified
+# before and after.
+check('card 4 is Booked This Month', len(got) > 3 and got[3] == 'Booked This Month', got[3:4])
 
 # The structurally-zero counts must no longer be hero figures.
 check('"Today\'s Events" is no longer a hero card', "Today's Events" not in got)

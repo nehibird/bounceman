@@ -14,7 +14,7 @@ const { requireAuth, requireAdmin } = require('./auth');
 const multer = require('multer');
 const path = require('path');
 const { v4: uuid } = require('uuid');
-const dayjs = require('dayjs');
+const { dayjs, nowCT } = require('../lib/ct');  // R33: nowCT() pins the zone explicitly
 const { taxBreakdown, STATE_RATE: OK_STATE_RATE, fmtTime12 } = require('../lib/helpers');
 const { recordManualPayment } = require('../lib/payments');
 const listing = require('../lib/listing');
@@ -58,21 +58,21 @@ function getSettings() {
 router.get('/', async (req, res) => {
   const db = getDb();
   const settings = getSettings();
-  const today = dayjs().format('YYYY-MM-DD');
+  const today = nowCT().format('YYYY-MM-DD');
 
   // Saturday carries 47 of the 71 live bookings -- 66% of the year happens on one
   // weekday -- so on a Saturday with work on the books the question is "what am I doing
   // today", not "how was the month". Land on Today instead. ?home=1 opts out, and the
   // sidebar's Dashboard link carries it on Saturdays so this is never a trap. Days with
   // nothing booked are left alone: bouncing him to an empty screen helps nobody.
-  if (dayjs().day() === 6 && req.query.home === undefined) {
+  if (nowCT().day() === 6 && req.query.home === undefined) {
     const todayCount = db.prepare(
       "SELECT COUNT(*) AS c FROM bookings WHERE event_date = ? AND status NOT IN ('cancelled', 'declined')"
     ).get(today).c;
     if (todayCount > 0) return res.redirect('/admin/delivery');
   }
-  const weekAgo = dayjs().subtract(7, 'day').format('YYYY-MM-DD');
-  const monthStart = dayjs().startOf('month').format('YYYY-MM-DD');
+  const weekAgo = nowCT().subtract(7, 'day').format('YYYY-MM-DD');
+  const monthStart = nowCT().startOf('month').format('YYYY-MM-DD');
 
   const stats = {
     todayBookings: db.prepare('SELECT COUNT(*) as c FROM bookings WHERE event_date = ?').get(today).c,
@@ -204,7 +204,7 @@ router.get('/', async (req, res) => {
   // knows the Oklahoma season exists.
   const bk120 = db.prepare(`SELECT COUNT(*) as c, COALESCE(SUM(total),0) as r FROM bookings
     WHERE status NOT IN ('cancelled','declined') AND total > 0
-      AND event_date >= ? AND date(event_date) <= date('now','localtime')`).get(dayjs().subtract(120, 'day').format('YYYY-MM-DD'));
+      AND event_date >= ? AND date(event_date) <= date('now','localtime')`).get(nowCT().subtract(120, 'day').format('YYYY-MM-DD'));
   const bookingsPerMonth = bk120.c / 4;
   const recentTicket = bk120.c > 0 ? bk120.r / bk120.c : avgTicket;
   let breakEven;
@@ -212,11 +212,11 @@ router.get('/', async (req, res) => {
   else if (bookingsPerMonth > 0 && recentTicket > 0) {
     const bookingsNeeded = Math.ceil(deficit / recentTicket);
     const calMonths = Math.round((bookingsNeeded / bookingsPerMonth) * (12 / 6.5));
-    breakEven = { status: 'projected', months: calMonths, date: dayjs().add(calMonths, 'month').format('MMM YYYY'), bookingsNeeded };
+    breakEven = { status: 'projected', months: calMonths, date: nowCT().add(calMonths, 'month').format('MMM YYYY'), bookingsNeeded };
   } else breakEven = { status: 'building' };
 
   // Monthly revenue — last 6 months
-  const sixMonthsAgo = dayjs().subtract(5, 'month').startOf('month').format('YYYY-MM-DD');
+  const sixMonthsAgo = nowCT().subtract(5, 'month').startOf('month').format('YYYY-MM-DD');
   const rawMonthly = db.prepare(`
     SELECT strftime('%Y-%m', event_date) as month, COALESCE(SUM(total), 0) as revenue
     FROM bookings WHERE status NOT IN ('cancelled', 'declined') AND event_date >= ?
@@ -225,10 +225,10 @@ router.get('/', async (req, res) => {
   const monthlyMap = Object.fromEntries(rawMonthly.map(r => [r.month, r.revenue]));
   const monthlyRevenue = [];
   for (let i = 5; i >= 0; i--) {
-    const key = dayjs().subtract(i, 'month').format('YYYY-MM');
+    const key = nowCT().subtract(i, 'month').format('YYYY-MM');
     // R15: 'MMM YY' renders "Nov 26", which reads as the 26th of November on a
     // screen full of dates. Brackets escape a literal in dayjs.
-    const lbl = dayjs().subtract(i, 'month').format("MMM [']YY");
+    const lbl = nowCT().subtract(i, 'month').format("MMM [']YY");
     monthlyRevenue.push({ month: key, label: lbl, revenue: monthlyMap[key] || 0 });
   }
 
@@ -291,7 +291,7 @@ router.get('/', async (req, res) => {
   // no generic "vs last period" helper here -- each figure gets the comparison that is
   // honest for it, and Net Liquid Position gets none, because it is a position rather
   // than a rate and "up $400 this month" says nothing about whether it is healthy.
-  const _d = dayjs();
+  const _d = nowCT();
   const _dayOfMonth = _d.date();
   const _prevStart = _d.subtract(1, 'month').startOf('month').format('YYYY-MM-DD');
   // Same NUMBER OF DAYS into the previous month, not the whole of it. On the 18th,
@@ -1499,7 +1499,7 @@ router.get('/search.json', (req, res) => {
       url: '/admin/bookings/' + b.id,
       status: b.status || '',
       // A booking that has already happened is rarely what he is looking for.
-      score: score + (b.event_date >= dayjs().format('YYYY-MM-DD') ? 8 : 0)
+      score: score + (b.event_date >= nowCT().format('YYYY-MM-DD') ? 8 : 0)
     });
   }
 
@@ -1537,7 +1537,7 @@ router.get('/delivery', (req, res) => {
   const raw = String(req.query.date || '').trim();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(raw) && dayjs(raw).isValid()
     ? raw
-    : dayjs().format('YYYY-MM-DD');
+    : nowCT().format('YYYY-MM-DD');
 
   // delivery_route_order is the operator's hand-set run order. It is null on every
   // booking today and delivery_route_stops is empty, so in practice this sorts by the
@@ -1592,7 +1592,7 @@ router.get('/delivery', (req, res) => {
   });
 
   const toCollect = stops.reduce((sum, s) => sum + s.balance, 0);
-  const todayStr = dayjs().format('YYYY-MM-DD');
+  const todayStr = nowCT().format('YYYY-MM-DD');
   const isToday = date === todayStr;
   const d = dayjs(date);
 
@@ -1629,7 +1629,7 @@ router.get('/delivery', (req, res) => {
     toCollectLabel: money2(toCollect),
     unsigned: stops.filter(s => !s.signed).length,
     ordered: deliveries.some(x => x.delivery_route_order !== null),
-    saturdayLanding: isToday && dayjs().day() === 6,
+    saturdayLanding: isToday && nowCT().day() === 6,
     nextBooked
   };
 
@@ -1646,10 +1646,10 @@ router.get('/reports', (req, res) => {
   const period = req.query.period || 'month';
 
   let dateFilter;
-  if (period === 'week') dateFilter = dayjs().subtract(7, 'day').format('YYYY-MM-DD');
-  else if (period === 'month') dateFilter = dayjs().subtract(30, 'day').format('YYYY-MM-DD');
-  else if (period === 'quarter') dateFilter = dayjs().subtract(90, 'day').format('YYYY-MM-DD');
-  else dateFilter = dayjs().subtract(365, 'day').format('YYYY-MM-DD');
+  if (period === 'week') dateFilter = nowCT().subtract(7, 'day').format('YYYY-MM-DD');
+  else if (period === 'month') dateFilter = nowCT().subtract(30, 'day').format('YYYY-MM-DD');
+  else if (period === 'quarter') dateFilter = nowCT().subtract(90, 'day').format('YYYY-MM-DD');
+  else dateFilter = nowCT().subtract(365, 'day').format('YYYY-MM-DD');
 
   const revenue = db.prepare('SELECT COALESCE(SUM(total), 0) as total FROM bookings WHERE created_at >= ? AND status != \'cancelled\'').get(dateFilter);
   const bookingCount = db.prepare('SELECT COUNT(*) as c FROM bookings WHERE created_at >= ? AND status != \'cancelled\'').get(dateFilter);
@@ -1718,7 +1718,7 @@ router.get('/reports', (req, res) => {
   // old form puts the city/county total into the State Tax box.
   const filingMonth = /^\d{4}-\d{2}$/.test(req.query.month || '')
     ? req.query.month
-    : dayjs().subtract(1, 'month').format('YYYY-MM');
+    : nowCT().subtract(1, 'month').format('YYYY-MM');
 
   const okReturn = (() => {
     const rows = db.prepare(`
@@ -2996,7 +2996,7 @@ router.get('/expenses', (req, res) => {
 
   const grandTotal = db.prepare('SELECT COALESCE(SUM(amount),0) as t FROM expenses').get().t;
 
-  const thisMonthStart = dayjs().startOf('month').format('YYYY-MM-DD');
+  const thisMonthStart = nowCT().startOf('month').format('YYYY-MM-DD');
   const monthTotal = db.prepare(
     'SELECT COALESCE(SUM(amount),0) as t FROM expenses WHERE date >= ?'
   ).get(thisMonthStart).t;
@@ -3021,7 +3021,7 @@ router.post('/expenses/:id/reimburse', (req, res) => {
   if (row) {
     const now = row.reimbursed ? 0 : 1;
     db.prepare('UPDATE expenses SET reimbursable = 1, reimbursed = ?, reimbursed_date = ? WHERE id = ?')
-      .run(now, now ? dayjs().format('YYYY-MM-DD') : null, req.params.id);
+      .run(now, now ? nowCT().format('YYYY-MM-DD') : null, req.params.id);
   }
   res.redirect('/admin/expenses');
 });

@@ -69,7 +69,14 @@ cards = re.findall(r'<div class="stat-label">([^<]+)</div>(.*?)(?=<div class="co
 have = {name.strip(): ('bm-delta' in rest) for name, rest in cards}
 check('all four hero cards were found', len(have) >= 4, list(have))
 
-for name in ('Safe to Spend', 'Still Owed to You', 'Month Revenue'):
+# R33 2026-11-30: this said 'Month Revenue'. Nehemiah's decision was to keep the
+# created_at maths and RENAME the label, because summing by created_at reads as
+# earned revenue when it is really 'how much did we sell this month' -- by event_date
+# the same window is $2,519.43 across 9 bookings, not $1,693.18 across 6. The card is
+# now 'Booked This Month'. The assertion is updated because the behaviour changed on
+# purpose, not to make a failure disappear: the figure itself is unchanged, verified
+# before and after.
+for name in ('Safe to Spend', 'Still Owed to You', 'Booked This Month'):
     check('"%s" carries a comparison' % name, have.get(name) is True, have.get(name))
 check('"Net Liquid Position" deliberately carries none -- it is a position, not a rate',
       have.get('Net Liquid Position') is False, have.get('Net Liquid Position'))
