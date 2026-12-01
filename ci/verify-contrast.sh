@@ -155,11 +155,28 @@ else
   # .bk-dim td { opacity: 0.55 } on cancelled rows in views/admin/bookings/list.ejs -- so
   # it gets fixed in R31 rather than tolerated here. This gate therefore stays red on the
   # admin side until R31 lands, which is the correct state.
-  PUBLIC_BASELINE=145
+  # R27 burned the public baseline from 145 to ZERO on 2026-11-30, so this is no longer a
+  # ratchet forbidding growth -- it requires none at all. The 145 came from EIGHT root causes,
+  # not 145 problems: /reviews alone was 116, because one template string on reviews.ejs:95
+  # renders once per review and there are 49 reviews.
+  #
+  # Greys (#888/#999/#aaa, 91 of them) -> var(--bm-muted) #5c636a. Orange-as-text (53) ->
+  # var(--bm-orange-text) #b84a12. The single white-on-orange FILL -- the POPULAR badge, the
+  # case R23's 'deepen words, leave fills' rule never met -- had its fill deepened, per
+  # Nehemiah's decision of 2026-11-30.
+  #
+  # BEFORE REACHING FOR THE ORANGE IF THIS EVER FAILS AGAIN: deepening var(--bm-orange)
+  # globally BREAKS the navy surfaces. Measured, not guessed:
+  #     #d77c42 on the navy #1a212d = 5.27:1  PASS
+  #     #b84a12 on the navy #1a212d = 3.10:1  FAIL
+  # Orange may only be deepened where the background is light. And `color:var(--bm-orange)` is
+  # a SUBSTRING of `border-color:var(--bm-orange)`, so a careless replace recolours borders --
+  # an <hr> on statement-of-faith and a hover border in equipment-detail's <style> block.
+  PUBLIC_BASELINE=0
   ADMIN=$(printf '%s' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -cE '^\[(light|dark)\]' || true)
   PUBLIC=$(printf '%s' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -cE '^\[public\]' || true)
   echo "admin violations:   ${ADMIN:-0}  (must be 0)"
-  echo "public violations:  ${PUBLIC:-0}  (baseline ${PUBLIC_BASELINE}, must not grow -- see R23)"
+  echo "public violations:  ${PUBLIC:-0}  (baseline ${PUBLIC_BASELINE} -- R27 burned these down; must stay there)"
 
   if [ "${ADMIN:-0}" -ne 0 ]; then
     echo "FAIL  ${ADMIN} colour-contrast violations on the admin"
@@ -192,7 +209,7 @@ else
     echo "      Lower PUBLIC_BASELINE in this file to ${PUBLIC} so the gain cannot be given back."
     fails=$((fails + 1))
   else
-    echo "ok    the customer site is at its baseline, ${PUBLIC} violations (R23 burns these down)"
+    echo "ok    the customer site has no colour-contrast violations"
   fi
 fi
 
