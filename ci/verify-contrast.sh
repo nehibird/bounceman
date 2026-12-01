@@ -98,6 +98,19 @@ else
   # fixed, so the ratchet is at the floor: the customer site may not gain a single
   # contrast violation. A baseline nobody lowers is a licence, which is why the gate
   # fails on an improvement too.
+  # R27, 2026-11-30: LEFT AT 0 ON PURPOSE, AND THE GATE IS EXPECTED TO BE RED.
+  # Widening the audit from 3 customer pages to 22 found 145 violations, but that number
+  # DOES NOT DESCRIBE PRODUCTION and must not be enshrined as a baseline: this gate runs
+  # against ~/bounceman-e2e on titan, which is at b1b326c (2026-11-17) with 76 uncommitted
+  # modified files, while production is at cf7d473. titan's HEAD is not even an ancestor
+  # of production. The per-tick workflow syncs only the item's changed files, so the rest
+  # of that tree is thirteen days stale -- which is why the admin count swung 0 -> 39 -> 14
+  # across identical runs and why findings name .bk-dim, a class that exists on titan and
+  # in production HISTORY but not in production HEAD.
+  #
+  # So the honest state is: the customer site has never been measured, and neither has
+  # the admin -- "admin violations: 0" described titan's tree. The gate stays red until
+  # the worktree is re-cut from production. See R27 (blocked) and R30.
   PUBLIC_BASELINE=0
   ADMIN=$(printf '%s' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -cE '^\[(light|dark)\]' || true)
   PUBLIC=$(printf '%s' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -cE '^\[public\]' || true)
@@ -114,7 +127,21 @@ else
 
   if [ "${PUBLIC:-0}" -gt "$PUBLIC_BASELINE" ]; then
     echo "FAIL  the customer site gained contrast violations: ${PUBLIC} > ${PUBLIC_BASELINE}"
-    printf '%s\n' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -A2 -E '^\[public\]' | head -30
+    # R27: this printed `head -30`, which is ten findings. When the audit widened from
+    # three customer pages to twenty-two it found 145, so 135 of them could not be seen,
+    # let alone acted on -- a gate that hides its own evidence cannot be burned down.
+    # The census comes FIRST because R23 proved these cluster into a handful of colour
+    # PAIRS, and the pair is the unit of work: the fix is nearly always swapping a
+    # hardcoded hex for a token the layout already defines.
+    echo "      --- colour pairs, by count (fix the pairs, not the instances) ---"
+    printf '%s\n' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -A2 -E '^\[public\]' \
+      | grep -oE 'foreground color: #[0-9a-f]{6}, background color: #[0-9a-f]{6}' \
+      | sort | uniq -c | sort -rn | sed 's/^/      /'
+    echo "      --- by page ---"
+    printf '%s\n' "$OUT" | sed -n '/each finding/,/END AXE/p' \
+      | grep -oE '^\[public\] [a-z-]+' | sort | uniq -c | sort -rn | sed 's/^/      /'
+    echo "      --- every finding ---"
+    printf '%s\n' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -A2 -E '^\[public\]' | head -900
     fails=$((fails + 1))
   elif [ "${PUBLIC:-0}" -lt "$PUBLIC_BASELINE" ]; then
     echo "FAIL  the customer site is better than the baseline (${PUBLIC} < ${PUBLIC_BASELINE})."

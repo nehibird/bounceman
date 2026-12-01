@@ -147,10 +147,48 @@ const PAGES = [
 // Audited once rather than twice: the data-theme attribute is an admin mechanism and
 // the public layout does not read it, so a second pass would re-measure the same pixels
 // and report every finding twice.
+// R27: three pages was not an audit of the customer site, it was an audit of three
+// pages, and a baseline of 0 across them read as "the customer site is clean" when it
+// had never been measured. Every distinct customer TEMPLATE is now audited -- the city
+// and event landing pages appear once each because eight city URLs share one template
+// and contrast is a property of the template plus its tokens, not of the URL.
+//
+// Each of these was probed for HTTP 200 AND a rendered footer before being added, because
+// the footer assertion below is this spec's non-vacuity check and a page that 200s
+// without one would fail the gate for the wrong reason.
+//
+// DELIBERATELY ABSENT, with reasons:
+//   /service-areas          301s to /delivery, which is audited. A redirecting URL would
+//                           measure the same pixels twice.
+//   /check-availability     200s with no footer; it is a fragment, not a page.
+//   /event/walkin           302 without an active walk-up event, and it is a standalone
+//   /event/success          kiosk page with its own :root and no layout at all. Both have
+//                           real failures (white on #FF6B35 is about 2.6:1, white on
+//                           #2ECC71 about 1.9:1) and both need a reachable fixture before
+//                           they can be audited -- logged as R28, not silently skipped.
 const PUBLIC_PAGES = [
   ['public-home', '/'],
-  ['public-booking', '/booking/select'],
   ['public-equipment', '/equipment'],
+  ['public-equipment-detail', '/equipment/pixel-quest'],
+  ['public-waterslide-detail', '/equipment/blue-crush-water-slide'],
+  ['public-packages', '/packages'],
+  ['public-booking', '/booking/select'],
+  ['public-about', '/about'],
+  ['public-contact', '/contact'],
+  ['public-faq', '/faq'],
+  ['public-reviews', '/reviews'],
+  ['public-how-it-works', '/how-it-works'],
+  ['public-delivery', '/delivery'],
+  ['public-terms', '/terms'],
+  ['public-privacy', '/privacy'],
+  ['public-statement-of-faith', '/statement-of-faith'],
+  ['public-data-deletion', '/data-deletion'],
+  ['public-bounceintobiz', '/bounceintobiz'],
+  ['public-city', '/bounce-house-rental-ponca-city-ok'],
+  ['public-event', '/bounce-house-rental-birthday-party'],
+  ['public-waterslide-landing', '/water-slide-rental-kay-county-ok'],
+  ['public-wedding', '/wedding-soft-play-rental'],
+  ['public-indoor', '/indoor-bounce-house-rental-kay-county-ok'],
 ];
 
 const THEMES = ['light', 'dark'];
