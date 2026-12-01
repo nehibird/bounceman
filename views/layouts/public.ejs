@@ -127,7 +127,31 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" rel="stylesheet">
+  <%# S8: flatpickr is loaded ONLY on the pages that use it, and PINNED.
+      It used to load on all 36 public templates while exactly three call it --
+      public/contact.ejs, public/booking/step1-date.ejs and public/booking/step2-date.ejs --
+      so every page paid for a render-blocking stylesheet and a script it never used,
+      including the three pages that carry 85% of the bestbouncebiz score (/,
+      /equipment/pixel-quest, /equipment/blue-crush-water-slide). The homepage date check
+      from S3 uses a native <input type="date">, not flatpickr, so it needs nothing here.
+
+      The condition is on `page`, which every render call already passes, rather than a new
+      flag threaded through five separate contact renders where missing one would silently
+      break a date picker on the revenue path. page is 'booking' for all eight booking
+      templates and 'contact' for contact, so this is a SUPERSET of what needs it: a few
+      booking pages still load it unnecessarily, and nothing that needs it can miss out.
+      Imprecise in the safe direction, on purpose.
+
+      AND PINNED TO 4.6.13. The URL was `npm/flatpickr` with no version, so the library
+      could change under the booking funnel with no deploy -- on a page that takes card
+      details, with WCAG 2.1.1 keyboard fixes and 44px touch targets in step1-date.ejs
+      built on its class names. 4.6.13 is what the unversioned URL resolves to today
+      (x-jsd-version: 4.6.13), so this pins current behaviour and changes nothing.
+      Bootstrap was already pinned at 5.3.3; flatpickr was the one that was not. %>
+  <% var bmNeedsDatePicker = (typeof page !== 'undefined' && (page === 'booking' || page === 'contact')); %>
+  <% if (bmNeedsDatePicker) { %>
+  <link href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" rel="stylesheet">
+  <% } %>
   <style>
     /* Prevent small (Bootstrap gutter) horizontal overflow on mobile — no page should scroll sideways.
        "clip", NOT "hidden": overflow-x:hidden on html/body makes <body> a scroll container, and every
@@ -701,7 +725,9 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <% if (bmNeedsDatePicker) { %>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13"></script>
+  <% } %>
   <%- typeof scripts !== 'undefined' ? scripts : '' %>
 <!-- Sticky Mobile CTA -->
 <div id="stickyCta" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:1000;background:white;box-shadow:0 -4px 20px rgba(0,0,0,0.15);padding:10px 16px;border-radius:16px 16px 0 0">
