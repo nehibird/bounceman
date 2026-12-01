@@ -54,6 +54,8 @@ app.locals.getReviewStats = require('./lib/helpers').getReviewStats;
 // consistency of name/address/phone across copy and structured data, and duplicated
 // blocks drift apart the first time one of them is edited.
 app.locals.trustStrip = require('./lib/helpers').trustStrip;
+// The named-customer section (2026-12-01). Registered here or the template throws.
+app.locals.trustedBy = require('./lib/helpers').trustedBy;
 // S3: the inline date check for the three scored key pages. A helper for the same reason
 // as trustStrip -- one implementation, so the three pages cannot drift apart.
 app.locals.dateCheck = require('./lib/helpers').dateCheck;

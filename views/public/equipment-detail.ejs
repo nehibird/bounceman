@@ -414,6 +414,8 @@ ${dateCheck({ equipmentId: item.id, label: "Is the " + item.name + " free on you
 <!-- S2: per-unit FAQPage, figures built from this unit's own stored prices -->
 ${faqJsonLd(unitFaqQa(item))}
 <!-- Trust block (S1) -- rendered from lib/helpers.js trustStrip() -->
+${trustedBy()}
+
 ${trustStrip()}
 <script>if(typeof fbq!=='undefined')fbq('track','ViewContent',{content_name:'Equipment Detail',content_type:'product'});</script>
 `, bookHref: '/booking?preselect=' + encodeURIComponent(item.id) }) %>
