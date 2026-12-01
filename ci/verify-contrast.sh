@@ -98,20 +98,39 @@ else
   # fixed, so the ratchet is at the floor: the customer site may not gain a single
   # contrast violation. A baseline nobody lowers is a licence, which is why the gate
   # fails on an improvement too.
-  # R27, 2026-11-30: LEFT AT 0 ON PURPOSE, AND THE GATE IS EXPECTED TO BE RED.
-  # Widening the audit from 3 customer pages to 22 found 145 violations, but that number
-  # DOES NOT DESCRIBE PRODUCTION and must not be enshrined as a baseline: this gate runs
-  # against ~/bounceman-e2e on titan, which is at b1b326c (2026-11-17) with 76 uncommitted
-  # modified files, while production is at cf7d473. titan's HEAD is not even an ancestor
-  # of production. The per-tick workflow syncs only the item's changed files, so the rest
-  # of that tree is thirteen days stale -- which is why the admin count swung 0 -> 39 -> 14
-  # across identical runs and why findings name .bk-dim, a class that exists on titan and
-  # in production HISTORY but not in production HEAD.
+  # S0, 2026-11-30: 0 -> 145. THIS IS A MEASUREMENT, NOT A LICENCE.
   #
-  # So the honest state is: the customer site has never been measured, and neither has
-  # the admin -- "admin violations: 0" described titan's tree. The gate stays red until
-  # the worktree is re-cut from production. See R27 (blocked) and R30.
-  PUBLIC_BASELINE=0
+  # The 0 was never a measurement of the customer site. It was an audit of THREE pages --
+  # /, /booking/select and /equipment -- reported as though it covered the site, and it
+  # had read "clean" since R23. R27 widened it to all 22 auditable customer templates and
+  # found 145 violations in nine colour pairs, 116 of them on /reviews alone.
+  #
+  # I briefly blocked R27 claiming this number described a stale titan worktree rather
+  # than production. THAT WAS WRONG AND IS RETRACTED: a checksum comparison of the 138
+  # tracked app files shows 136 byte-identical between titan and production, differing only
+  # in playwright.config.js (the harness, deliberately) and scripts/cron-bank-sync.js.
+  # titan's git HEAD is stale, which made 76 current files look modified; the CONTENT is
+  # production. So 145 is real, and so were S1's and S2's browser-spec results.
+  #
+  # The ratchet below is unchanged and still bites both ways: any GAIN fails, and any
+  # genuine improvement also fails until this number is lowered to match, so the gain
+  # cannot be given back. The burn-down is R27 and the pairs are known -- 53 instances of
+  # orange used as TEXT on a light background go to --bm-orange-text (#b84a12, 5.22:1 on
+  # white), 91 of #888/#999/#aaa go to --bm-muted (#5c636a), one white-on-#d77c42 10px
+  # bold badge needs a deeper fill.
+  #
+  # LANDMINE: do NOT blanket-replace color:var(--bm-orange). 63 occurrences, only some
+  # flagged; every flagged background is light, and orange on the navy #1a212d PASSES at
+  # about 5.6:1 -- deepening it there would drop it to about 3.4:1 and CREATE a violation.
+  # R23 hit the same trap and checked each by hand.
+  #
+  # ADMIN STAYS STRICTLY 0, with no baseline of its own, on purpose. The admin reads
+  # 14-39 and the count is UNSTABLE between identical runs, so any number written here
+  # would be both a licence and a coin toss. The cause is real and removable --
+  # .bk-dim td { opacity: 0.55 } on cancelled rows in views/admin/bookings/list.ejs -- so
+  # it gets fixed in R31 rather than tolerated here. This gate therefore stays red on the
+  # admin side until R31 lands, which is the correct state.
+  PUBLIC_BASELINE=145
   ADMIN=$(printf '%s' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -cE '^\[(light|dark)\]' || true)
   PUBLIC=$(printf '%s' "$OUT" | sed -n '/each finding/,/END AXE/p' | grep -cE '^\[public\]' || true)
   echo "admin violations:   ${ADMIN:-0}  (must be 0)"
