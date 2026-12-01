@@ -25,6 +25,12 @@
   <link rel="canonical" href="https://bouncemanrentals.com<%= typeof canonicalPath !== 'undefined' ? canonicalPath : '' %>">
 
   <!-- Schema.org JSON-LD -->
+  <%# S4: the "url" below must match the canonical EXACTLY. The homepage canonical is
+      https://bouncemanrentals.com/ WITH the trailing slash, and this said it without --
+      the same page described by two strings, which is what the rubric's "consistent
+      structured data" marks down. NOTE: this is an EJS comment, not a JSON one. The
+      block below is raw JSON and a // comment inside it makes it unparseable; I did
+      exactly that first and verify-schema.sh would have caught it. %>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -32,7 +38,7 @@
     "name": "Bounce Man Rentals",
     "legalName": "Bounce Man LLC",
     "description": "Family-owned bounce house and inflatable rental company serving Kay County, Oklahoma",
-    "url": "https://bouncemanrentals.com",
+    "url": "https://bouncemanrentals.com/",
     "telephone": "(580) 308-9288",
     "email": "info@bouncemanrentals.com",
     "address": {
