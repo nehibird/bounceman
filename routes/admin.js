@@ -15,7 +15,8 @@ const multer = require('multer');
 const path = require('path');
 const { v4: uuid } = require('uuid');
 const { dayjs, nowCT } = require('../lib/ct');  // R33: nowCT() pins the zone explicitly
-const { taxBreakdown, STATE_RATE: OK_STATE_RATE, fmtTime12 } = require('../lib/helpers');
+const { taxBreakdown, STATE_RATE: OK_STATE_RATE, fmtTime12,
+        BLOCKED_COUNT_SENTINEL, NON_STOCK_QUANTITY } = require('../lib/helpers');  // R26
 const { recordManualPayment } = require('../lib/payments');
 const listing = require('../lib/listing');
 const bcrypt = require('bcryptjs');
@@ -1245,7 +1246,7 @@ router.get('/calendar/units', (req, res) => {
   const allUnits = db.prepare(
     "SELECT id, name, COALESCE(category, '') category, COALESCE(quantity, 1) quantity FROM equipment"
   ).all();
-  const units = allUnits.filter(u => showAddons || (u.category !== 'add_ons' && Number(u.quantity) < 999));
+  const units = allUnits.filter(u => showAddons || (u.category !== 'add_ons' && Number(u.quantity) < NON_STOCK_QUANTITY));
 
   const rows = db.prepare(`
     SELECT b.id, b.status, b.event_date, b.event_end_date, b.event_start_time, b.event_end_time,
@@ -1281,7 +1282,7 @@ router.get('/calendar/units', (req, res) => {
     const mine = rows.filter(r => r.equipment_id === unit.id && covers(r, day.date));
     const cap = Math.max(1, Number(unit.quantity) || 1);
     const taken = takenByDay.get(day.date).get(unit.id) || 0;
-    const blockedHere = taken >= 999 || dayWide.has(day.date);
+    const blockedHere = taken >= BLOCKED_COUNT_SENTINEL || dayWide.has(day.date);
     const key = blockedHere ? 'blocked' : mine.map(r => r.id).sort().join(',');
 
     let kind = 'free', label = '', tip = unit.name + ' - nothing booked';
@@ -1291,7 +1292,7 @@ router.get('/calendar/units', (req, res) => {
       label = '&times;';
       tip = unit.name + ' - blocked' + (why ? ': ' + why : '') + ' - not offered to anyone';
     } else if (mine.length) {
-      const counted = Math.min(taken || mine.length, 999);
+      const counted = Math.min(taken || mine.length, BLOCKED_COUNT_SENTINEL);
       const allPending = mine.every(r => r.status === 'pending');
       if (counted > cap) { kind = 'double'; label = counted + '/' + cap; }
       else if (counted < cap) { kind = 'partial'; label = counted + '/' + cap; }
