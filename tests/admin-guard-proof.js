@@ -11,6 +11,11 @@ db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("bu
 // where the live setting is 0 and the rule is inert by Nehemiah's decision of
 // 2026-11-30. Do not read a green run here as the rule being active.
 db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("wetdry_hours","48");
+// R38: the rule is now off unless this flag says otherwise, so exercising it
+// takes BOTH rows. Without this line the assertions below would ask a disabled
+// rule whether it blocks, get false, and fail -- which is the self-policing the
+// change relies on.
+db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("wetdry_rule_active","1");
 db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("extra_day_price","0");
 const eqId = uuid();
 db.prepare("INSERT INTO equipment (id, name, slug, category, price_daily, price_4hr, quantity, status) VALUES (?, ?, ?, ?, 350, 250, 1, ?)").run(eqId, "Test", "test", "bounce_house", "available");

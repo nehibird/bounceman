@@ -966,7 +966,12 @@ function initialize() {
 
   // Seed new settings (idempotent via INSERT OR IGNORE)
   insertSetting.run('buffer_min', '120');
+  // R38: the window default stays 48 -- it is the right width for anyone who means to use
+  // the rule -- but the rule itself ships OFF. Before this, seeding only the window meant a
+  // fresh database started with a booking-REFUSING rule live, and the decision to keep it
+  // off existed only as a hand-edited row in one database.
   insertSetting.run('wetdry_hours', '48');
+  insertSetting.run('wetdry_rule_active', '0');
   insertSetting.run('extra_day_price', '0');
 
   // Seed per-unit extra-day rates (only if not already set)

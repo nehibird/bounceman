@@ -1,104 +1,171 @@
 #!/usr/bin/env bash
 # RUNS-ON: vps   (read by ci/gate-content.sh -- do not remove)
-# R25 gate: the business rules that live in DATA rather than in code.
+# R25 gate, rewritten for R38: the business rules that live in DATA rather than in code.
 #
 # WHY THIS EXISTS. Some of this system's rules are settings rows, not source. Nothing gated
 # them, so a row could change -- or vanish -- and no test, build or deploy would notice.
-# The wet-to-dry rule is the case that prompted it: `wetdry_hours` is 0 in production, so the
-# window has zero width and the rule can only fire on an exact tie, while four test suites
-# seed 48 themselves and pass. Read quickly, those green suites look like evidence the rule
-# is running. It is not.
 #
-# Nehemiah's decision, 2026-11-30: THE RULE STAYS OFF and the documentation was corrected
-# instead. This gate holds that decision in place.
+# Nehemiah's decision, 2026-11-30: THE WET-TO-DRY RULE STAYS OFF. This gate holds that in
+# place, and since R38 it holds it in place a different and better way.
 #
-# THE HAZARD IT ACTUALLY GUARDS. lib/helpers.js falls back to `|| 48` when the setting is
-# absent. '0' is a truthy string so the live value survives that expression intact, but if
-# the ROW were deleted or blanked, the fallback would silently switch a booking-REFUSING
-# rule back on -- no deploy, no error, nothing to see. Asserting the row is PRESENT and
-# explicitly 0 is the whole point; asserting only "value is 0" would pass on a missing row.
+# WHAT R38 CHANGED (2026-12-01). The rule used to be off because `wetdry_hours` happened to
+# be 0. That was the defect, not the mechanism: ONE NUMBER ANSWERED TWO QUESTIONS -- is the
+# rule on, and how wide is its window -- so 0 was overloaded to mean "disabled" and an
+# ABSENT value could not be told from "configured to the default". db.js seeds wetdry_hours
+# to '48', so the SHIPPED DEFAULT was this booking-REFUSING rule ON; production read 0 only
+# because that row had been hand-edited, and the decision to keep it off lived nowhere in
+# code. Any fresh database started with it live.
+#
+# Enablement is now explicit: `wetdry_rule_active = '1'` or the rule returns false. So this
+# gate no longer asserts a magic 0, and no longer asserts a literal source string (its old
+# section 2 required `Number(settings.wetdry_hours || 48)` to appear in lib/helpers.js,
+# which was always a proxy for the behaviour rather than the behaviour). It drives the
+# function instead, in three directions:
+#   A. with the flag ABSENT and a 48-hour window set, a blockable request must be ALLOWED
+#      -- absence must never enable a rule that refuses bookings.
+#   B. with the flag '1' and the same window, it must be BLOCKED -- otherwise R38 would have
+#      quietly deleted the feature instead of gating it, and A would pass for the wrong reason.
+#   C. a database built FRESH from db.js must have the rule off.
 #
 # NO pipefail: grep -q plus pipefail turns a successful match into a failed pipeline.
 set -u
 
 WORK=/tmp/bm-settings-work
+IMG=bounceman-web:candidate
 FAILED=0
 ok()  { printf 'ok    %s\n' "$1"; }
 bad() { printf 'FAIL  %s\n' "$1"; FAILED=$((FAILED+1)); }
 
-cleanup() { rm -rf "$WORK"; docker rm -f bm-settings-gate >/dev/null 2>&1 || true; }
+cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 cleanup
-mkdir -p "$WORK/data"
+mkdir -p "$WORK/data" "$WORK/fresh" "$WORK/probe"
 # a COPY. the live database is read-only outside the documented migration carve-out, and
-# the behavioural check below needs to insert a wet booking to have anything to block.
+# the behavioural checks below need to insert a wet booking to have anything to block.
 cp /opt/bounceman/data/bounceman.db "$WORK/data/bounceman.db" || {
   echo "BROKEN GATE: could not copy the database"; exit 1; }
 
-# ---- 1. the row is present, and explicitly 0 --------------------------------
-RAW=$(docker run --rm -v "$WORK/data":/app/data -e DB_PATH=/app/data/bounceman.db \
-  bounceman-web:candidate node -e '
-  const db = require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db", {readonly:true});
-  const r = db.prepare("SELECT value FROM settings WHERE key = ?").get("wetdry_hours");
-  process.stdout.write(r === undefined ? "ABSENT" : "VALUE:" + String(r.value));
-' 2>/dev/null)
+read_setting() {  # $1 = db dir, $2 = key
+  docker run --rm -v "$1":/app/data -e DB_PATH=/app/data/bounceman.db "$IMG" node -e '
+    const db = require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db", {readonly:true});
+    const r = db.prepare("SELECT value FROM settings WHERE key = ?").get(process.argv[1]);
+    process.stdout.write(r === undefined ? "ABSENT" : "VALUE:" + String(r.value));
+  ' "$2" 2>/dev/null
+}
 
-case "$RAW" in
-  ABSENT)
-    bad "the wetdry_hours settings ROW IS MISSING -- lib/helpers.js would fall back to 48 and start refusing bookings" ;;
+# ---- 1. the enablement flag says the rule is off, explicitly -------------------
+FLAG=$(read_setting "$WORK/data" wetdry_rule_active)
+case "$FLAG" in
   VALUE:0)
-    ok "wetdry_hours row is present and 0 (the rule is off, as decided 2026-11-30)" ;;
+    ok "wetdry_rule_active is present and '0' -- the rule is off, as decided 2026-11-30" ;;
+  ABSENT)
+    bad "the wetdry_rule_active row is MISSING. The rule is still off (absence is safe since R38), but the decision is no longer recorded in the data -- db.js seeds it '0', so a missing row means something deleted it" ;;
+  VALUE:1)
+    bad "wetdry_rule_active is '1' -- THE WET-TO-DRY RULE HAS BEEN TURNED ON and bookings are being refused. That is a revenue decision, not a config tweak" ;;
   VALUE:*)
-    bad "wetdry_hours is ${RAW#VALUE:}, not 0 -- the wet-to-dry rule has been turned ON, which is a revenue decision" ;;
+    bad "wetdry_rule_active is ${FLAG#VALUE:}, which is neither '0' nor '1' -- the rule is off by default but the value is meaningless; set it to '0' or '1'" ;;
   *)
-    echo "BROKEN GATE: could not read the setting (got [$RAW])"; echo "SETTINGS_FAILED=1"; exit 1 ;;
+    echo "BROKEN GATE: could not read wetdry_rule_active (got [$FLAG])"; echo "SETTINGS_FAILED=1"; exit 1 ;;
 esac
 
-# ---- 2. the fallback in the code is still 48, so the comment stays true -----
-# If someone changes this, the long comment in lib/helpers.js describing the hazard becomes
-# wrong, and the reasoning above needs revisiting rather than silently rotting.
-if grep -qF 'Number(settings.wetdry_hours || 48)' /opt/bounceman/lib/helpers.js; then
-  ok "the code's fallback is still 48, as the helpers.js comment describes"
+# The window is now just a width, so no particular value is required -- but the row should
+# exist, so the configuration stays explicit rather than relying on the code's default.
+HOURS=$(read_setting "$WORK/data" wetdry_hours)
+case "$HOURS" in
+  ABSENT) bad "the wetdry_hours row is missing -- the window is no longer explicit in the data" ;;
+  VALUE:*) ok "wetdry_hours row is present (window = ${HOURS#VALUE:} hours; only consulted when the flag is '1')" ;;
+  *) bad "could not read wetdry_hours (got [$HOURS])" ;;
+esac
+
+# ---- 2. BEHAVIOURAL: drive the rule in both directions ------------------------
+# Seeds a wet booking, then asks for a dry one 20 hours later on the same unit -- squarely
+# inside a 48-hour window, so it WOULD be blocked if the rule were live.
+cat > "$WORK/probe/probe.js" <<'PJS'
+const Database = require('/app/node_modules/better-sqlite3');
+const db = new Database('/app/data/bounceman.db');
+const h = require('/app/lib/helpers');
+const mode = process.argv[2];           // 'absent' | 'active' | 'live'
+// argv[2], NOT argv[1]: for `node script.js arg` argv[1] is the script path. It is
+// argv[1] only for `node -e`, which is the form read_setting() uses above. Getting
+// this wrong made all three probes test the same configuration, and two of them
+// pass for the wrong reason.
+if (!['absent', 'active', 'live'].includes(mode)) {
+  console.log('BADMODE:' + String(mode));
+  process.exit(0);
+}
+
+if (mode === 'absent') {
+  db.prepare("DELETE FROM settings WHERE key = 'wetdry_rule_active'").run();
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('wetdry_hours', '48')").run();
+} else if (mode === 'active') {
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('wetdry_rule_active', '1')").run();
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('wetdry_hours', '48')").run();
+}
+// 'live' touches nothing: it asks production's own configuration.
+
+const eq = db.prepare('SELECT id FROM equipment WHERE status = ? LIMIT 1').get('available');
+if (!eq) { console.log('NOEQUIP'); process.exit(0); }
+// every NOT NULL column without a default has to be supplied, or the insert throws and the
+// check reports nothing -- which is how this gate failed on its first run back in R25.
+const cust = db.prepare('SELECT id FROM customers LIMIT 1').get();
+if (!cust) { console.log('NOCUST'); process.exit(0); }
+const bid = 'r38-gate-' + Date.now();
+db.prepare('INSERT INTO bookings (id, booking_number, customer_id, event_date, event_end_date, event_start_time, event_end_time, status, total) VALUES (?,?,?,?,?,?,?,?,?)')
+  .run(bid, 'R38GATE', cust.id, '2027-07-01', '2027-07-01', '09:00', '14:00', 'confirmed', 0);
+db.prepare('INSERT INTO booking_items (booking_id, equipment_id, item_name, unit_price, total_price, wet_option) VALUES (?,?,?,?,?,?)')
+  .run(bid, eq.id, 'R38 gate probe', 0, 0, 1);
+// 2027-07-02 10:00 is 20 hours after the wet booking ends -- inside any 48h window
+console.log(h.isBlockedByWetDryRule(db, eq.id, '2027-07-02', '10:00', 0) ? 'BLOCKED' : 'ALLOWED');
+PJS
+
+run_probe() {  # $1 = mode -> echoes BLOCKED|ALLOWED|NOEQUIP|NOCUST
+  rm -rf "$WORK/p"; mkdir -p "$WORK/p"
+  cp "$WORK/data/bounceman.db" "$WORK/p/bounceman.db"
+  docker run --rm -v "$WORK/p":/app/data -v "$WORK/probe":/probe:ro \
+    -e DB_PATH=/app/data/bounceman.db -e NODE_ENV=test -e TZ=America/Chicago \
+    "$IMG" node /probe/probe.js "$1" 2>/dev/null | tail -1
+}
+
+# 2a. production's own configuration must be inert
+case "$(run_probe live)" in
+  ALLOWED) ok "production config: a dry request 20h after a wet booking is ALLOWED -- the rule is genuinely inert, not just configured off" ;;
+  BLOCKED) bad "production config: that request was BLOCKED -- the rule is live and bookings are being refused" ;;
+  NOEQUIP|NOCUST) bad "no equipment or customer row to test against -- the behavioural assertion did not run, so this gate proved less than it claims" ;;
+  BADMODE:*) echo "BROKEN GATE: the probe did not receive its mode argument"; echo "SETTINGS_FAILED=1"; exit 1 ;;
+  *) bad "the 'live' probe produced no answer -- treat as unproven, not as pass" ;;
+esac
+
+# 2b. THE R38 PROPERTY: absence must not enable a booking-refusing rule, even with a
+#     48-hour window sitting right there. This is the case that used to fail.
+case "$(run_probe absent)" in
+  ALLOWED) ok "flag ABSENT + 48h window: still ALLOWED -- a missing setting cannot switch the rule on" ;;
+  BLOCKED) bad "flag ABSENT + 48h window: BLOCKED -- a missing setting still enables the rule, which is the R38 defect" ;;
+  *) bad "the 'absent' probe produced no answer -- treat as unproven, not as pass" ;;
+esac
+
+# 2c. NON-VACUITY. 2a and 2b would both pass if R38 had simply deleted the feature.
+case "$(run_probe active)" in
+  BLOCKED) ok "flag '1' + 48h window: BLOCKED -- the rule still works when deliberately enabled (so 2a/2b are not passing vacuously)" ;;
+  ALLOWED) bad "flag '1' + 48h window: ALLOWED -- the rule no longer works AT ALL. R38 was supposed to gate it, not remove it" ;;
+  *) bad "the 'active' probe produced no answer -- treat as unproven, not as pass" ;;
+esac
+
+# ---- 3. a FRESH database must ship with the rule off --------------------------
+# This is the half of the R38 root cause that no row-reading check could see: the seed
+# itself used to turn the rule on.
+docker run --rm -v "$WORK/fresh":/app/data -e DB_PATH=/app/data/bounceman.db \
+  -e NODE_ENV=production -e TZ=America/Chicago "$IMG" \
+  node -e 'require("/app/db").initialize();' >/dev/null 2>&1
+if [ ! -f "$WORK/fresh/bounceman.db" ]; then
+  bad "could not build a fresh database from db.js -- the shipped-default assertion did not run"
 else
-  bad "the wetdry_hours fallback in lib/helpers.js changed -- revisit the comment that documents it"
+  FFLAG=$(read_setting "$WORK/fresh" wetdry_rule_active)
+  case "$FFLAG" in
+    VALUE:0) ok "a database built fresh from db.js has wetdry_rule_active '0' -- the rule ships OFF" ;;
+    ABSENT)  bad "a fresh database has NO wetdry_rule_active row -- db.js must seed it, or the shipped default is implicit again" ;;
+    *)       bad "a fresh database ships wetdry_rule_active=${FFLAG#VALUE:} -- a new database would start refusing bookings" ;;
+  esac
 fi
-
-# ---- 3. BEHAVIOURAL: prove the rule is inert, do not just read the row ------
-# Reading a row proves the configuration. Driving the function proves the CONSEQUENCE, which
-# is what actually matters to a booking. Seeds a wet booking and asks for a dry one 20 hours
-# later on the same unit -- squarely inside a 48-hour window, so it WOULD be blocked if the
-# rule were live -- then asserts it is allowed.
-OUT=$(docker run --rm -v "$WORK/data":/app/data -e DB_PATH=/app/data/bounceman.db \
-  -e NODE_ENV=test -e TZ=America/Chicago bounceman-web:candidate node -e '
-  const Database = require("/app/node_modules/better-sqlite3");
-  const db = new Database("/app/data/bounceman.db");
-  const h = require("/app/lib/helpers");
-  const eq = db.prepare("SELECT id FROM equipment WHERE status = ? LIMIT 1").get("available");
-  if (!eq) { console.log("NOEQUIP"); process.exit(0); }
-  // every NOT NULL column without a default has to be supplied, or the insert throws and
-  // the check reports nothing -- which is how this gate failed on its first run.
-  const cust = db.prepare("SELECT id FROM customers LIMIT 1").get();
-  if (!cust) { console.log("NOCUST"); process.exit(0); }
-  const bid = "r25-gate-" + Date.now();
-  db.prepare("INSERT INTO bookings (id, booking_number, customer_id, event_date, event_end_date, event_start_time, event_end_time, status, total) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run(bid, "R25GATE", cust.id, "2027-07-01", "2027-07-01", "09:00", "14:00", "confirmed", 0);
-  db.prepare("INSERT INTO booking_items (booking_id, equipment_id, item_name, unit_price, total_price, wet_option) VALUES (?,?,?,?,?,?)")
-    .run(bid, eq.id, "R25 gate probe", 0, 0, 1);
-  // 2027-07-02 10:00 is 20 hours after the wet booking ends -- inside any 48h window
-  const blocked = h.isBlockedByWetDryRule(db, eq.id, "2027-07-02", "10:00", 0);
-  console.log(blocked ? "BLOCKED" : "ALLOWED");
-' 2>/dev/null | tail -1)
-
-case "$OUT" in
-  ALLOWED)
-    ok "a dry request 20h after a wet booking is ALLOWED -- the rule is genuinely inert, not just configured off" ;;
-  BLOCKED)
-    bad "a dry request 20h after a wet booking was BLOCKED -- the rule is live in production and bookings are being refused" ;;
-  NOEQUIP|NOCUST)
-    bad "no equipment or customer row to test against -- the behavioural assertion did not run, so this gate proved less than it claims" ;;
-  *)
-    bad "the behavioural check produced no answer (got [$OUT]) -- treat as unproven, not as pass" ;;
-esac
 
 echo "SETTINGS_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1

@@ -55,3 +55,8 @@ for t in $SUITES; do
 done
 echo
 echo "SUITES_FAILED=$fails   PASS_ASSERTIONS=$assertions   SKIPPED=$skips"
+
+# The script used to end on the echo above, so its exit status was the echo's: 0,
+# always, even with failures counted. The existing `exit 1`s only cover a broken
+# harness. Same convention as gate-content.sh, postdeploy.sh and every verify-*.sh.
+[ "$fails" -eq 0 ] || exit 1

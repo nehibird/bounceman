@@ -14,6 +14,11 @@ db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("bu
 // where the live setting is 0 and the rule is inert by Nehemiah's decision of
 // 2026-11-30. Do not read a green run here as the rule being active.
 db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("wetdry_hours","48");
+// R38: the rule is now off unless this flag says otherwise, so exercising it
+// takes BOTH rows. Without this line the assertions below would ask a disabled
+// rule whether it blocks, get false, and fail -- which is the self-policing the
+// change relies on.
+db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("wetdry_rule_active","1");
 const eName = "Parity Test";
 function makeEq(daily, p4hr, extraDay, wetP) {
   const id = uuid();

@@ -128,3 +128,8 @@ docker logs "$NAME" 2>&1 | grep -iE 'error|unhandled|throw' \
 echo "    (credential warnings from this key-less test container are filtered -- see the comment)"
 echo
 echo "SMOKE_FAILED=$fails"
+
+# The script used to end on the echo above, so its exit status was the echo's: 0,
+# always, even with failures counted. The existing `exit 1`s only cover a broken
+# harness. Same convention as gate-content.sh, postdeploy.sh and every verify-*.sh.
+[ "$fails" -eq 0 ] || exit 1
