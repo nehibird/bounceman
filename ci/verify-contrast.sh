@@ -62,15 +62,40 @@ echo "pages x themes run: ${RAN:-0}"
 echo "violations:         ${TOTAL:-unknown}"
 
 fails=0
-# The floor, not the exact number: pages get added, and a gate that has to be edited
-# every time one is would eventually be edited DOWN to match a broken run.
-EXPECTED=23
-if [ -z "${RAN:-}" ] || [ "${RAN:-0}" -lt "$EXPECTED" ]; then
-  echo "FAIL  the audit ran ${RAN:-0} page/theme combinations, expected at least $EXPECTED"
+
+# R31: the floor was EXPECTED=23 and the reasoning behind it was right -- an exact number
+# gets edited DOWN to match a broken run. But a floor let 42 of 44 through, and the two
+# that did not run were `contrast: bookings (light)` and `(dark)`: the EJS template threw,
+# the page fell through to the public 404, the R12 .admin-sidebar guard correctly failed
+# the test, the test aborted BEFORE axe ran, and its findings were therefore absent. The
+# summary then read "admin violations: 0 ... ok". A page that was never audited scored as
+# a clean one -- the same shape as every other gate defect this series has found.
+#
+# Compare against what PLAYWRIGHT ITSELF COLLECTED instead. That keeps the original
+# intent (it adapts automatically when pages are added, with nothing to edit down) and
+# closes the hole: every collected test must also have passed.
+COLLECTED=$(printf '%s' "$OUT" | grep -oE 'Running [0-9]+ tests?' | tail -1 | grep -oE '[0-9]+')
+FAILED_TESTS=$(printf '%s' "$OUT" | grep -oE '^ *[0-9]+ failed' | tail -1 | grep -oE '[0-9]+')
+EXPECTED_FLOOR=23
+
+if [ -z "${COLLECTED:-}" ]; then
+  echo "BROKEN GATE: playwright did not report how many tests it collected"
   printf '%s\n' "$OUT" | tail -15
   fails=$((fails + 1))
+elif [ -z "${RAN:-}" ] || [ "${RAN:-0}" -ne "$COLLECTED" ]; then
+  echo "FAIL  ${RAN:-0} of ${COLLECTED} page/theme audits passed -- $((COLLECTED - ${RAN:-0})) did NOT run to completion,"
+  echo "      so their colour findings are ABSENT, not zero. The pages that did not finish:"
+  printf '%s\n' "$OUT" | grep -E '✘|✗' | sed 's/^/        /' | head -10
+  fails=$((fails + 1))
+elif [ "${FAILED_TESTS:-0}" -ne 0 ]; then
+  echo "FAIL  ${FAILED_TESTS} audit(s) failed; a failed audit contributes no findings"
+  printf '%s\n' "$OUT" | grep -E '✘|✗' | sed 's/^/        /' | head -10
+  fails=$((fails + 1))
+elif [ "${RAN:-0}" -lt "$EXPECTED_FLOOR" ]; then
+  echo "FAIL  only ${RAN} audits collected, below the floor of $EXPECTED_FLOOR -- pages went missing"
+  fails=$((fails + 1))
 else
-  echo "ok    all ${RAN} page/theme combinations were audited"
+  echo "ok    all ${RAN} of ${COLLECTED} collected page/theme combinations were audited"
 fi
 
 if [ -z "${TOTAL:-}" ]; then

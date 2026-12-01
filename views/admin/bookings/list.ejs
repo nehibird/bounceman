@@ -26,9 +26,25 @@
   .bk-no { font-size: 11px; color: var(--bm-n-700); background: var(--bm-n-50);
     border: 1px solid var(--bm-n-100); border-radius: var(--bm-radius-sm);
     padding: 2px 6px; }
-  /* A cancelled booking is history. It should not compete with the 42 live ones. */
-  .bk-dim td { opacity: 0.55; }
-  .bk-dim:hover td { opacity: 1; }
+  /* A cancelled booking is history. It should not compete with the live ones.
+     R31: this was opacity: 0.55, which axe composites to about 3.4:1 and failed the
+     contrast gate on 8 cells per cancelled row -- 7 cancelled bookings, so 14-39
+     violations depending on how many landed on page 1. Opacity was the wrong tool
+     regardless: it fades the hairline borders and the state chip along with the words.
+     The neutral ramp already carries a muted-text step that is contrast-checked in BOTH
+     themes -- n-500 is #6b7280 (4.83:1 on white) in light and #98a3b3 in dark, annotated
+     "6.3:1 on the card surface" -- so this says "muted text" instead of
+     "half-transparent everything".
+     Only the three that would otherwise sit at full strength are muted. .text-muted is
+     already n-500; .bk-no is a pill that clears on its own (see its comment above); and
+     .bk-chip is a FILL, which R23 decided to leave alone -- a Cancelled chip at full
+     strength is the reason the row is dim in the first place.
+     :not(:hover) rather than a hover counter-rule, so hovering restores each element's
+     OWN colour instead of flattening them all to one. */
+  .bk-dim:not(:hover) td,
+  .bk-dim:not(:hover) td .bk-name,
+  .bk-dim:not(:hover) td .bk-when,
+  .bk-dim:not(:hover) td .bk-owed { color: var(--bm-n-500); }
 </style>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
