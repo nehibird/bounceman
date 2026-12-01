@@ -40,10 +40,44 @@ cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 cleanup
 mkdir -p "$WORK/data" "$WORK/fresh" "$WORK/probe"
-# a COPY. the live database is read-only outside the documented migration carve-out, and
-# the behavioural checks below need to insert a wet booking to have anything to block.
-cp /opt/bounceman/data/bounceman.db "$WORK/data/bounceman.db" || {
-  echo "BROKEN GATE: could not copy the database"; exit 1; }
+# A CONSISTENT SNAPSHOT, not a file copy. The live database is read-only outside the
+# documented migration carve-out, and the behavioural checks below need to insert a wet
+# booking to have anything to block -- so they need their own copy.
+#
+# `cp bounceman.db` is NOT that copy. The database runs in WAL mode, so commits sit in
+# bounceman.db-wal until SQLite checkpoints them, and copying one of the three files silently
+# drops everything since the last checkpoint. Measured 2026-12-01: the .db was stamped 03:00,
+# the -wal 14:29 with 650 KB in it; a bare copy had 125 settings rows against production's
+# 126. The missing row was the one this gate had just been taught to look for, which is the
+# only reason anyone noticed.
+#
+# VACUUM INTO from a READ-ONLY connection writes a consistent single file including the WAL,
+# touches nothing in data/, and needs no checkpoint of the live database (a checkpoint would
+# be a write). See R41 for the same fix across the other gates and the titan seed.
+docker run --rm -v /opt/bounceman/data:/src:ro -v "$WORK/data":/dst "$IMG" node -e '
+  const Database = require("/app/node_modules/better-sqlite3");
+  const db = new Database("/src/bounceman.db", { readonly: true });
+  // the SQL needs single quotes round the path, and a literal one would end the shell
+  // string this script is wrapped in -- so build it rather than type it.
+  const q = String.fromCharCode(39);
+  db.exec("VACUUM INTO " + q + "/dst/bounceman.db" + q);
+' >/dev/null 2>&1
+if [ ! -s "$WORK/data/bounceman.db" ]; then
+  echo "BROKEN GATE: could not snapshot the database"; exit 1
+fi
+# Prove the snapshot is not the stale file: it must hold at least as many settings as the
+# live database, or the WAL was not included and every assertion below is about old data.
+LIVE_N=$(docker exec bounceman-web-1 node -e '
+  const db = require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db", {readonly:true});
+  process.stdout.write(String(db.prepare("SELECT COUNT(*) c FROM settings").get().c));' 2>/dev/null)
+SNAP_N=$(docker run --rm -v "$WORK/data":/app/data "$IMG" node -e '
+  const db = require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db", {readonly:true});
+  process.stdout.write(String(db.prepare("SELECT COUNT(*) c FROM settings").get().c));' 2>/dev/null)
+if [ -n "$LIVE_N" ] && [ -n "$SNAP_N" ] && [ "$SNAP_N" -ge "$LIVE_N" ]; then
+  ok "snapshot includes the WAL ($SNAP_N settings rows, live has $LIVE_N)"
+else
+  bad "the snapshot has $SNAP_N settings rows but the live database has $LIVE_N -- the WAL was not captured, so every assertion below is about stale data"
+fi
 
 read_setting() {  # $1 = db dir, $2 = key
   docker run --rm -v "$1":/app/data -e DB_PATH=/app/data/bounceman.db "$IMG" node -e '
