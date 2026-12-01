@@ -47,8 +47,41 @@ scp -q "$TMP" "$REMOTE":/tmp/bm-a11y-sync.tar || {
   echo "BROKEN GATE: could not reach titan"; rm -f "$TMP"; exit 1; }
 rm -f "$TMP"
 
+# S7 2026-12-01: SHIP PRODUCTION'S DATABASE, do not trust titan's copy of that path.
+#
+# This read `BM_SEED_DB=/opt/bounceman/data/bounceman.db`, which looks like production's
+# database and is not. titan has its OWN stale /opt/bounceman deployment, and that file is
+# 3,207,168 bytes with 12 equipment rows where production's is 9,359,360 bytes with 19. The
+# path existed, so the seed step printed a cheerful "[seed] seeded from
+# /opt/bounceman/data/bounceman.db" and nothing looked wrong for weeks.
+#
+# What it cost, measured:
+#   - `pixel-quest` DOES NOT EXIST in the stale database, so /equipment/pixel-quest -- ONE OF
+#     THE THREE PAGES CARRYING 85% OF THE BESTBOUNCEBIZ SCORE -- 302'd to /equipment. The
+#     audit's `public-equipment-detail` entry has been auditing the catalogue twice over and
+#     never the unit page. It reported 200 and passed, so nothing surfaced.
+#   - The thin data hid SIX admin violations outright: Bootstrap's .table-warning rows only
+#     render when there are enough report rows to warn about, and an empty table has no text
+#     to fail on. Re-seeding from production took admin violations from 0 to 10.
+#
+# A gate seeded from stale data reports on a site that does not exist. So the real database
+# is copied over on every run, and the test database is removed first because
+# tests/global-setup.js only seeds when it is ABSENT -- without the delete, the fresh copy
+# sits there unused and this whole comment buys nothing.
+scp -q "$VPS":/opt/bounceman/data/bounceman.db "$REMOTE":/tmp/bm-prod-seed.db 2>/dev/null \
+  || ssh -n "$VPS" 'cat /opt/bounceman/data/bounceman.db' > /tmp/bm-seed-relay.db 2>/dev/null \
+  && { [ -s /tmp/bm-seed-relay.db ] && scp -q /tmp/bm-seed-relay.db "$REMOTE":/tmp/bm-prod-seed.db; rm -f /tmp/bm-seed-relay.db; }
+SEED_BYTES=$(ssh -n "$REMOTE" 'stat -c%s /tmp/bm-prod-seed.db 2>/dev/null || echo 0' | tr -d ' \n')
+if [ "${SEED_BYTES:-0}" -lt 4000000 ]; then
+  echo "BROKEN GATE: the production seed did not reach titan (got ${SEED_BYTES} bytes)."
+  echo "  A stale seed silently redirects /equipment/pixel-quest and hides admin violations,"
+  echo "  so this refuses to audit rather than audit the wrong site."
+  echo "CONTRAST_FAILED=1"; exit 1
+fi
+
 OUT=$(ssh "$REMOTE" 'cd ~/bounceman-e2e && tar xf /tmp/bm-a11y-sync.tar && rm -f /tmp/bm-a11y-sync.tar && \
-  BM_SEED_DB=/opt/bounceman/data/bounceman.db bash tests/run-a11y.sh 2>&1')
+  rm -f data/bounceman-test.db data/bounceman-test.db-wal data/bounceman-test.db-shm && \
+  BM_SEED_DB=/tmp/bm-prod-seed.db bash tests/run-a11y.sh 2>&1')
 
 # The full axe report is kept on disk: R23 has to burn 43 violations down pair by pair,
 # and re-running a five-minute browser gate to re-read a list it already produced is

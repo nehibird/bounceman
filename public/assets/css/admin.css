@@ -820,7 +820,14 @@ body { font-variant-numeric: tabular-nums; }
 .bm-pager-nav { display: inline-flex; align-items: center; gap: var(--bm-space-3); }
 .bm-pager-nav a { color: var(--bm-accent-text); text-decoration: none; font-weight: 600; }
 .bm-pager-nav a:hover { color: var(--bm-accent-hover); text-decoration: underline; }
-.bm-pager-nav .is-off { color: var(--bm-n-300); }
+/* S7 2026-12-01: --bm-n-300 is too faint to pass in either theme -- #aab2bf on white is
+   2.14:1 and #4e5a6b on the dark card is 2.34:1. WCAG 1.4.3 does exempt genuinely INACTIVE
+   controls, and this is a disabled pager arrow, so the alternative was aria-disabled to let
+   axe skip it. Bumping to --bm-n-500 is the better answer: it passes in both themes
+   (4.83:1 light, 6.41:1 dark) and n-500 is the ramp's designated muted step, so the arrow
+   still reads as dimmer than an active one. Keeping the affordance and passing beats
+   arguing the exemption. */
+.bm-pager-nav .is-off { color: var(--bm-n-500); }
 .bm-pager-page { color: var(--bm-n-500); }
 
 /* ===================== contrast fixes, P2-15 ============================
@@ -1206,3 +1213,40 @@ hr { border-color: var(--bm-n-100); }
   filter: invert(1) opacity(0.6);
 }
 :root[data-theme="dark"] .bm-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+
+
+/* ---------------------------------------------------------------------------
+   S7 2026-12-01: text inside Bootstrap's .table-warning and .table-danger rows.
+   SIX of the ten admin contrast violations found when the browser gates were finally
+   seeded from the REAL production database lived here, and the cause is a theme mismatch
+   rather than a bad colour choice: Bootstrap keeps .table-warning at #fff3cd and
+   .table-danger at #f8d7da in BOTH themes, while this stylesheet's muted and danger inks
+   invert for dark mode. In dark mode those rows are therefore a light island carrying light
+   text. Measured on #fff3cd:
+       #6b7280  --bm-n-500 light   4.36:1  FAIL (and it only just misses)
+       #98a3b3  --bm-n-500 dark    2.30:1  FAIL
+       #e8705a  --bm-fb-bad dark   2.75:1  FAIL
+       #e0975c  an orange          2.17:1  FAIL
+   Since the surface is light in both themes, the text on it must be dark in both themes --
+   so these are fixed hex values on purpose, NOT theme tokens. Re-tokenising them would
+   reintroduce exactly the inversion that caused this.
+       #5c636a  muted    5.50:1 on amber, 4.56:1 on pink
+       #991b1b  danger   7.50:1 on amber, 6.22:1 on pink
+       #1a212d  links   14.59:1 on amber, 12.10:1 on pink
+   --------------------------------------------------------------------------- */
+.table-warning, .table-danger,
+.table-warning td, .table-danger td,
+.table-warning th, .table-danger th {
+  color: #1a212d;
+}
+.table-warning .text-muted, .table-danger .text-muted,
+.table-warning td.text-muted, .table-danger td.text-muted {
+  color: #5c636a !important;
+}
+.table-warning .text-danger, .table-danger .text-danger,
+.table-warning td.text-danger, .table-danger td.text-danger {
+  color: #991b1b !important;
+}
+.table-warning a, .table-danger a {
+  color: #1a212d;
+}

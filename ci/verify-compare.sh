@@ -105,11 +105,34 @@ for m in re.finditer(r'(\d+)\s*days?\s+last month|over\s+(\d+)\s*days', body):
     check('a %d-day window fits inside the history that exists' % span,
           span <= facts['historyDays'], 'history is %d days' % facts['historyDays'])
 
-# And the one that would have been easy to get wrong: a month-to-date figure must be
-# compared against the SAME number of days, never against a whole finished month.
-mv = re.search(r'vs the same (\d+) days last month', body)
-check('month revenue is compared like for like, not against a whole month',
-      mv is not None, mv.group(0) if mv else 'no same-days comparison found')
+# And the one that would have been easy to get wrong: a month-to-date figure must never be
+# compared against a whole finished month.
+#
+# FIXED 2026-12-01 (S7 tick). This asserted the presence of the literal
+# "vs the same N days last month", and that string DOES NOT EXIST on the first day or two of
+# a month. views/admin/dashboard.ejs renders two branches, and both are correct:
+#     pct !== null  ->  "<up/down> N% vs the same N days last month"
+#     pct === null  ->  "first N days of the month"
+# routes/admin.js sets pct to null when the comparable window last month had no revenue, so
+# on 1 December -- a one-day window -- the card correctly says "first 1 days of the month"
+# and this gate failed on a dashboard that was behaving exactly as designed. A date-dependent
+# assertion, the same family as the clock-dependent assertion count fixed in R34, and it
+# would have failed on the 1st of every month with nothing wrong.
+#
+# The protection that MATTERS is kept and made explicit: comparing month-to-date against a
+# whole month is still a failure. That is the defect this check exists for, and it is now
+# asserted directly rather than implied by the presence of one particular string.
+same_days = re.search(r'vs the same (\d+) days last month', body)
+partial   = re.search(r'first (\d+) days? of the month', body)
+check('month revenue is compared like for like, or honestly labelled a partial month',
+      (same_days is not None) or (partial is not None),
+      (same_days or partial).group(0) if (same_days or partial)
+      else 'neither a same-days comparison nor a partial-month label was rendered')
+
+# the real hazard, asserted directly: never "vs last month" without a day count
+whole = re.search(r'vs last month(?!\s*\()', body)
+check('month-to-date is NOT compared against a whole finished month',
+      whole is None, whole.group(0) if whole else 'no whole-month comparison')
 
 print('COMPARE_FAILED=%d' % fails)
 sys.exit(1 if fails else 0)
