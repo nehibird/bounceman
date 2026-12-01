@@ -51,12 +51,6 @@
   })();
 </script>
 
-<!-- Proof bar. Replaces S3's inline date check, removed 2026-12-01 on Nehemiah's call:
-     it sat directly below a hero that already has Book Now, and step 1 of /booking is a
-     date picker, so it was a second worse copy of the primary CTA competing for the same
-     click. S3's rubric clause was an inference from a category name, never a measured
-     gain. The numbers below are read live from the database. -->
-${proofBar()}
 
 <!-- S2: page-level structured data. The homepage had none of its own and it carries
      85% of the website score. FAQPage + ItemList + OfferCatalog + GeoCircle. -->
@@ -150,7 +144,11 @@ ${featured.length > 0 ? featured.map((item, idx) => `
 <section style="background:#f8f9fa;padding:60px 0">
   <div class="container text-center">
     <h2 style="color:var(--bm-blue);font-weight:800;font-family:'Poppins',sans-serif">What Parents Are Saying</h2>
-    <p class="text-muted mb-4">Real reviews from real families</p>
+    <p class="text-muted mb-4">${(function () {
+      // live count, from the helper the layout already uses
+      try { var n = getReviewStats().count; return n > 0 ? n + ' real reviews from real families' : 'Real reviews from real families'; }
+      catch (e) { return 'Real reviews from real families'; }
+    })()}</p>
     <div class="row g-4 justify-content-center">
       ${reviews.length > 0 ? reviews.slice(0, 3).map(r => `
       <div class="col-md-4">
