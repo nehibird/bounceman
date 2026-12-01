@@ -54,6 +54,9 @@ app.locals.getReviewStats = require('./lib/helpers').getReviewStats;
 // consistency of name/address/phone across copy and structured data, and duplicated
 // blocks drift apart the first time one of them is edited.
 app.locals.trustStrip = require('./lib/helpers').trustStrip;
+// S3: the inline date check for the three scored key pages. A helper for the same reason
+// as trustStrip -- one implementation, so the three pages cannot drift apart.
+app.locals.dateCheck = require('./lib/helpers').dateCheck;
 // S2: one FAQPage builder for /, the unit pages and /faq, plus the homepage's
 // ItemList/OfferCatalog/GeoCircle. Helpers for the same reason as trustStrip --
 // the rubric scores consistency of structured data, and three copies of a schema

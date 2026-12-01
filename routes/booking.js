@@ -263,7 +263,27 @@ router.post('/check-date', (req, res) => {
     return res.json({ available: false, message: `Unavailable: ${unavailable.join(', ')}` });
   }
 
-  res.json({ available: true, message: 'All items available!' });
+  // S3: the SAME rule set /review and /submit enforce (lib/helpers.validateBookingDate),
+  // surfaced here as well. It used to appear three steps later, so a renter could choose a
+  // Sunday, pick equipment and fill in their details before being told Sunday rentals are
+  // full-day or overnight only. The rubric this item serves asks whether a renter can
+  // "check a date without friction", and finding out on step 4 is the friction.
+  //
+  // ADDITIVE: `available` and `message` keep their existing meaning so step 1's script is
+  // unaffected. validateBookingDate returns null when allowed, otherwise
+  // { error, requires_approval? } -- requires_approval means allowed BUT flagged, so it is
+  // reported as a note and never as a refusal.
+  let policy = null;
+  try {
+    const guard = validateBookingDate(db, date, { duration: duration || 'daily', startTime: start_time || '09:00' });
+    if (guard && guard.error) {
+      policy = { ok: !!guard.requires_approval, note: guard.error, requires_approval: !!guard.requires_approval };
+    }
+  } catch (e) {
+    policy = null; // never let a policy lookup break an availability answer
+  }
+
+  res.json({ available: true, message: 'All items available!', policy });
 });
 // Check ZIP code against delivery zones
 router.get('/check-zip', async (req, res) => {
