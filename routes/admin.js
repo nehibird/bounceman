@@ -1961,8 +1961,39 @@ router.get('/settings', requireAdmin, (req, res) => {
   });
 });
 
+// R40: the loop in POST /settings stores whatever arrives under whatever key arrives, with
+// no validation at all. That is tolerable for a meta description and not for a rule that
+// REFUSES BOOKINGS, so the two wet-to-dry settings are checked before anything is written.
+// A rejected value writes NOTHING -- a partial save that quietly dropped the field the admin
+// was actually editing would be worse than an error. Only these keys can fail, so every
+// other setting behaves exactly as it did before.
+const SETTING_VALIDATORS = {
+  // '0' or '1' only. The form posts a <select>, so a missing key means the field was not on
+  // the page at all (another form posting to this route), not "unchecked".
+  wetdry_rule_active: (v) => (v === '0' || v === '1') ? v : null,
+  // hours, 0 to 336 (two weeks). 0 is allowed and means a zero-width window, which blocks
+  // nothing even when the rule is on -- the state production sat in before R38.
+  wetdry_hours: (v) => {
+    if (v === '') return '0';
+    const n = Number(v);
+    return (Number.isFinite(n) && n >= 0 && n <= 336) ? String(n) : null;
+  },
+};
+
 router.post('/settings', requireAdmin, (req, res) => {
   const db = getDb();
+
+  const rejected = [];
+  for (const [key, validate] of Object.entries(SETTING_VALIDATORS)) {
+    if (!Object.prototype.hasOwnProperty.call(req.body, key)) continue;
+    const clean = validate(String(req.body[key]).trim());
+    if (clean === null) rejected.push(key);
+    else req.body[key] = clean;
+  }
+  if (rejected.length) {
+    return res.redirect('/admin/settings?error=' + encodeURIComponent(rejected.join(', ')));
+  }
+
   const update = db.prepare("UPDATE settings SET value = ?, updated_at = datetime('now') WHERE key = ?");
   const insert = db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))");
 

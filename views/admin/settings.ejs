@@ -43,6 +43,11 @@
         <div id="settings-saved-alert" class="alert alert-success d-none mb-3">
           <svg class="bm-i me-1" aria-hidden="true"><use href="#i-check-circle"/></svg> Settings saved!
         </div>
+        <div id="settings-error-alert" class="alert alert-danger d-none mb-3">
+          <svg class="bm-i me-1" aria-hidden="true"><use href="#i-exclamation-triangle"/></svg>
+          <strong>Nothing was saved.</strong> These settings were rejected:
+          <span id="settings-error-keys"></span>
+        </div>
         <form method="POST" action="/admin/settings">
           <h6 class="text-muted mb-3">Company Information</h6>
           <div class="row g-3 mb-4">
@@ -112,6 +117,28 @@
               <div class="input-group">
                 <input type="color" name="secondary_color" class="form-control form-control-color" value="${settings.secondary_color || '#004E89'}" style="width:50px">
                 <input type="text" class="form-control" value="${settings.secondary_color || '#004E89'}" readonly>
+              </div>
+            </div>
+          </div>
+
+          <h6 class="text-muted mb-3">Booking Rules</h6>
+          <div class="row g-3 mb-4">
+            <div class="col-md-4">
+              <label class="form-label">Require a drying gap after a wet rental</label>
+              <select name="wetdry_rule_active" class="form-select">
+                <option value="0" ${(settings.wetdry_rule_active || '0') !== '1' ? 'selected' : ''}>Off — dry bookings are always accepted</option>
+                <option value="1" ${settings.wetdry_rule_active === '1' ? 'selected' : ''}>On — refuse dry bookings inside the gap</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Gap (hours)</label>
+              <input type="number" name="wetdry_hours" class="form-control" min="0" max="336" step="1" value="${settings.wetdry_hours || '0'}">
+            </div>
+            <div class="col-md-5">
+              <div class="alert alert-warning mb-0 py-2 small">
+                <strong>Turning this on refuses bookings you accept today.</strong>
+                If a unit went out wet, any <em>dry</em> request on that unit within the gap is
+                declined so it has time to dry. It has been off since 2026-11-30.
               </div>
             </div>
           </div>
@@ -203,6 +230,18 @@
 
 `, scripts: `
 <script>
+  // R40: a rejected value saves NOTHING, so say so plainly rather than letting the admin
+  // assume the rest went through.
+  var qs = new URLSearchParams(window.location.search);
+  if (qs.get('error')) {
+    var errEl = document.getElementById('settings-error-alert');
+    var keysEl = document.getElementById('settings-error-keys');
+    if (keysEl) keysEl.textContent = qs.get('error');
+    if (errEl) errEl.classList.remove('d-none');
+    var bt = document.getElementById('business-tab');
+    if (bt) new bootstrap.Tab(bt).show();
+  }
+
   // Show saved alert if URL has ?saved=1
   if (window.location.search.includes('saved=1')) {
     var alert = document.getElementById('settings-saved-alert');

@@ -36,7 +36,7 @@ FAILED=0
 ok()  { printf 'ok    %s\n' "$1"; }
 bad() { printf 'FAIL  %s\n' "$1"; FAILED=$((FAILED+1)); }
 
-cleanup() { rm -rf "$WORK"; }
+cleanup() { rm -rf "$WORK"; docker rm -f bm-settings-ui-gate >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 cleanup
 mkdir -p "$WORK/data" "$WORK/fresh" "$WORK/probe"
@@ -199,6 +199,102 @@ else
     ABSENT)  bad "a fresh database has NO wetdry_rule_active row -- db.js must seed it, or the shipped default is implicit again" ;;
     *)       bad "a fresh database ships wetdry_rule_active=${FFLAG#VALUE:} -- a new database would start refusing bookings" ;;
   esac
+fi
+
+# ---- 4. R40: the rule is reachable from the admin, and round-trips BOTH ways ----
+# Before R40 the only way to switch this rule on was to hand-edit data/bounceman.db, which
+# the standing rules forbid. The round-trip is tested in both directions on purpose: the
+# obvious implementation is a checkbox, and an unchecked checkbox posts NOTHING, so the
+# generic key/value loop in POST /settings would skip the key and the stored '1' would
+# persist -- the rule could be turned on through the UI and never off again. A <select>
+# always posts a value. "Off works" is the assertion that proves it.
+SPORT=3289
+SNAME=bm-settings-ui-gate
+docker rm -f "$SNAME" >/dev/null 2>&1
+rm -rf "$WORK/ui"; mkdir -p "$WORK/ui/data" "$WORK/ui/uploads"
+cp "$WORK/data/bounceman.db" "$WORK/ui/data/bounceman.db"
+docker run -d --name "$SNAME" -p 127.0.0.1:$SPORT:3200 \
+  -v "$WORK/ui/data":/app/data -v "$WORK/ui/uploads":/app/uploads \
+  -e NODE_ENV=production -e TZ=America/Chicago -e DB_PATH=/app/data/bounceman.db \
+  -e JWT_SECRET="throwaway-$(date +%s)" \
+  -e SARAH_API_KEY=gate-not-a-real-key -e BANK_SYNC_API_KEY=gate-not-a-real-key \
+  "$IMG" >/dev/null 2>&1
+for _ in $(seq 1 40); do curl -s -o /dev/null --max-time 3 "http://127.0.0.1:$SPORT/" && break; sleep 1; done
+if [ "$(docker inspect -f '{{.State.Running}}' "$SNAME" 2>/dev/null)" != "true" ]; then
+  bad "the settings-UI container would not start, so the R40 assertions did not run"
+else
+  STOK=$(docker exec "$SNAME" node -e '
+  const jwt = require("/app/node_modules/jsonwebtoken");
+  process.stdout.write(jwt.sign({id:1,email:"gate@local",role:"admin"}, process.env.JWT_SECRET, {expiresIn:"10m"}));
+  ')
+  uiget() { docker exec "$SNAME" node -e '
+    const db = require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db", {readonly:true});
+    const r = db.prepare("SELECT value FROM settings WHERE key = ?").get(process.argv[2]);
+    process.stdout.write(r === undefined ? "ABSENT" : String(r.value));' x "$1"; }
+  # the booking-rules fields plus one unrelated field, so all-or-nothing can be checked
+  uipost() { curl -s -o /dev/null -w '%{redirect_url}' --max-time 25 -H "Cookie: token=$STOK" \
+    -d "wetdry_rule_active=$1" -d "wetdry_hours=$2" -d "company_name=$3" \
+    "http://127.0.0.1:$SPORT/admin/settings"; }
+
+  # 4a. both controls are actually on the page
+  curl -s --max-time 25 -H "Cookie: token=$STOK" "http://127.0.0.1:$SPORT/admin/settings" -o "$WORK/settings.html"
+  if grep -qE '<select name="wetdry_rule_active"' "$WORK/settings.html"; then
+    ok "the settings page offers a wetdry_rule_active control"
+  else bad "no wetdry_rule_active control on /admin/settings -- the rule is still DB-only"; fi
+  if grep -qE 'name="wetdry_hours"' "$WORK/settings.html"; then
+    ok "the settings page offers a wetdry_hours control"
+  else bad "no wetdry_hours control on /admin/settings"; fi
+  # a checkbox would reintroduce the one-way trap this section exists to catch
+  if grep -qE 'type="checkbox"[^>]*name="wetdry_rule_active"|name="wetdry_rule_active"[^>]*type="checkbox"' "$WORK/settings.html"; then
+    bad "wetdry_rule_active is a CHECKBOX -- an unchecked box posts nothing, so the rule could never be turned back off through the UI"
+  else ok "wetdry_rule_active is not a checkbox (so 'off' can actually be posted)"; fi
+
+  ORIG_NAME=$(uiget company_name)
+
+  # 4b. turn it ON through the form
+  uipost 1 48 "$ORIG_NAME" >/dev/null
+  A=$(uiget wetdry_rule_active); H=$(uiget wetdry_hours)
+  [ "$A" = "1" ] && [ "$H" = "48" ] \
+    && ok "saving the form turned the rule ON (active=$A, hours=$H)" \
+    || bad "saving the form did not store the rule as on (active=$A, hours=$H)"
+
+  # 4c. and it really ARMS the rule -- not just stores a row
+  case "$(docker run --rm -v "$WORK/ui/data":/app/data -v "$WORK/probe":/probe:ro \
+          -e DB_PATH=/app/data/bounceman.db -e NODE_ENV=test -e TZ=America/Chicago \
+          "$IMG" node /probe/probe.js live 2>/dev/null | tail -1)" in
+    BLOCKED) ok "with the rule on via the UI, a dry request inside the gap is BLOCKED -- the control works end to end" ;;
+    ALLOWED) bad "the rule was stored as on but a dry request inside the gap was still ALLOWED -- the control does not arm the rule" ;;
+    *) bad "the arm-the-rule probe gave no answer -- unproven" ;;
+  esac
+
+  # 4d. THE DIRECTION THAT MATTERS: turn it back OFF
+  uipost 0 0 "$ORIG_NAME" >/dev/null
+  A=$(uiget wetdry_rule_active)
+  [ "$A" = "0" ] && ok "saving the form turned the rule back OFF (active=$A) -- not a one-way switch" \
+    || bad "the rule could not be turned OFF through the form (active=$A) -- this is the checkbox trap"
+
+  # 4e. a bad window is REJECTED and NOTHING is saved
+  RED=$(uipost 1 banana "GATE-SHOULD-NOT-PERSIST")
+  A=$(uiget wetdry_rule_active); H=$(uiget wetdry_hours); N=$(uiget company_name)
+  case "$RED" in
+    *error=*) ok "a non-numeric gap redirects with ?error= instead of storing it" ;;
+    *) bad "a non-numeric gap did not produce an error redirect (got [$RED])" ;;
+  esac
+  [ "$A" = "0" ] && [ "$H" = "0" ] \
+    && ok "the rejected save left both wet-to-dry settings untouched (active=$A, hours=$H)" \
+    || bad "the rejected save still changed the settings (active=$A, hours=$H)"
+  [ "$N" = "$ORIG_NAME" ] \
+    && ok "the rejected save wrote NO other field either (company_name unchanged) -- all or nothing" \
+    || bad "the rejected save wrote company_name anyway ('$N') -- a partial save drops the field being edited"
+
+  # 4f. and an out-of-range window is rejected too
+  RED=$(uipost 1 9999 "$ORIG_NAME")
+  case "$RED" in
+    *error=*) ok "a gap of 9999 hours is rejected (ceiling is 336 = two weeks)" ;;
+    *) bad "a gap of 9999 hours was accepted (got [$RED])" ;;
+  esac
+
+  docker rm -f "$SNAME" >/dev/null 2>&1
 fi
 
 echo "SETTINGS_FAILED=$FAILED"
