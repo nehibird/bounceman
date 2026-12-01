@@ -38,7 +38,18 @@ cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 cleanup
 mkdir -p "$WORK/data" "$WORK/uploads"
-cp "$SRC/data/bounceman.db" "$WORK/data/bounceman.db"
+# A CONSISTENT SNAPSHOT, not a file copy (see R41). The database runs in WAL mode, so
+# commits sit in bounceman.db-wal until SQLite checkpoints them, and copying one of the
+# three files silently drops everything since the last checkpoint. VACUUM INTO from a
+# READ-ONLY connection includes the WAL, writes one file, and touches nothing in data/.
+docker run --rm -v "$SRC/data":/src:ro -v "$WORK/data":/dst "$IMG" node -e '
+  const Database = require("/app/node_modules/better-sqlite3");
+  const db = new Database("/src/bounceman.db", { readonly: true });
+  // a literal single quote would end the shell string this is wrapped in
+  const q = String.fromCharCode(39);
+  db.exec("VACUUM INTO " + q + "/dst/bounceman.db" + q);
+' >/dev/null 2>&1
+[ -s "$WORK/data/bounceman.db" ]
 
 # ---- 1. SOURCE: the public select must not name a dead price -------------------
 python3 - "$SRC" "$DEAD_PRICES" <<'PY' > "$WORK/src.txt" 2>&1
@@ -173,6 +184,82 @@ else bad "the feed has no price column"; fi
 if grep -qi 'cornhole' "$WORK/feed.csv"; then
   bad "the feed now lists Cornhole -- add_ons must stay out of the commerce feed"
 else ok "add_ons (Cornhole among them) are still excluded from the commerce feed"; fi
+
+# ---- 5. R39: a dead price must not be COLLECTED either -------------------------
+# Publishing a price nothing charges was R37. Asking Nehemiah to TYPE one is worse: he uses
+# this form, and a number entered there looks like it took effect. Cornhole is the proof the
+# trap already fired -- price_weekend = 20 sat on that row for months.
+for c in $DEAD_PRICES; do
+  n=$(grep -rl "name=\"$c\"" "$SRC/views/admin" 2>/dev/null | grep -c .)
+  if [ "$n" = "0" ]; then ok "no admin template offers an input for $c"
+  else bad "$c still has a form input in $n admin template(s) -- the form invites a price nothing charges"; fi
+  m=$(sed 's://.*::' "$SRC/routes/admin.js" | grep -cE "(^|[ ,(])$c(=\?|,|$)")
+  if [ "$m" = "0" ]; then ok "neither admin write path stores $c"
+  else bad "$c appears $m time(s) in the admin write paths"; fi
+done
+
+# The wet field STAYS -- price_wet is the wet/dry capability flag -- but its label used to
+# claim "added when Wet selected; blank = \$20" while getWetUpcharge() returns an
+# unconditional 0. A false statement about money in the admin UI is the same defect as a
+# false one in the public API.
+if grep -qF 'Wet Upcharge' "$SRC/views/admin/equipment/form.ejs"; then
+  bad "the form still calls price_wet a 'Wet Upcharge' -- getWetUpcharge() returns 0, so no upcharge is ever applied"
+else
+  ok "the form no longer claims a wet upcharge (getWetUpcharge returns 0)"
+fi
+# grep is LINE-oriented: the first version of this spanned lines and could never match,
+# so it reported a wet upcharge on a function that has returned 0 since July. Read the
+# whole function body instead.
+WETRET=$(python3 - "$SRC/lib/helpers.js" <<'PY'
+import io, re, sys
+s = io.open(sys.argv[1], encoding='utf-8').read()
+m = re.search(r'function getWetUpcharge\s*\([^)]*\)\s*\{(.*?)\n\}', s, re.S)
+if not m:
+    print('NOFUNC')
+else:
+    body = re.sub(r'//[^\n]*', '', m.group(1))           # drop comments
+    rets = re.findall(r'return\s+([^;]+);', body)
+    print('FLAT0' if rets == ['0'] else 'OTHER:' + '|'.join(r.strip() for r in rets))
+PY
+)
+case "$WETRET" in
+  FLAT0)   ok "getWetUpcharge returns a flat 0, so the corrected label is still true" ;;
+  NOFUNC)  bad "could not find getWetUpcharge in lib/helpers.js -- the label claim is unverified" ;;
+  *)       bad "getWetUpcharge no longer returns a flat 0 (returns: ${WETRET#OTHER:}) -- a wet upcharge exists again and the form label must say so" ;;
+esac
+
+# ---- 6. R39: A SAVE MUST NOT ERASE WHAT THE FORM NO LONGER SHOWS ---------------
+# This is the assertion that matters. Removing the inputs while leaving the columns in the
+# UPDATE would make data.price_weekend undefined, `|| null` would fire, and every save would
+# quietly null a stored value. Proven against the snapshot, with a real multipart POST.
+TOKEN=$(docker exec "$NAME" node -e '
+const jwt = require("/app/node_modules/jsonwebtoken");
+process.stdout.write(jwt.sign({id:1,email:"gate@local",role:"admin"}, process.env.JWT_SECRET, {expiresIn:"10m"}));
+')
+read -r EQID EQNAME EQCAT EQWEEK <<EOF
+$(docker exec "$NAME" node -e 'const d=require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db",{readonly:true});
+const r=d.prepare("SELECT id,name,category,price_weekend FROM equipment WHERE price_weekend IS NOT NULL LIMIT 1").get();
+if(!r){process.exit(3);} process.stdout.write(r.id+" "+r.name.replace(/ /g,"_")+" "+r.category+" "+r.price_weekend);')
+EOF
+if [ -z "${EQID:-}" ]; then
+  bad "no unit has a stored price_weekend, so the do-not-erase assertion did not run -- it proved nothing"
+else
+  ok "probing with $EQNAME (stored price_weekend = $EQWEEK)"
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 -H "Cookie: token=$TOKEN" \
+    -F "name=$(echo "$EQNAME" | tr _ ' ')" -F "category=$EQCAT" \
+    -F 'description=gate' -F 'short_description=gate' -F 'dimensions=gate' \
+    -F 'age_range=gate' -F 'manufacturer=gate' -F 'model=' -F 'serial_number=' \
+    -F 'price_daily=100' -F 'price_extra_day=75' -F 'condition=new' -F 'status=available' \
+    "http://127.0.0.1:$PORT/admin/equipment/$EQID")
+  AFTER=$(docker exec "$NAME" node -e 'const d=require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db",{readonly:true});
+  const r=d.prepare("SELECT price_weekend FROM equipment WHERE id=?").get(process.argv[2]);
+  process.stdout.write(r && r.price_weekend !== null ? String(r.price_weekend) : "NULL");' x "$EQID")
+  if [ "$AFTER" = "$EQWEEK" ]; then
+    ok "after a save, price_weekend is still $AFTER -- the save did not erase a value the form no longer shows (http $CODE)"
+  else
+    bad "after a save, price_weekend went from $EQWEEK to $AFTER -- the save ERASED stored data (http $CODE)"
+  fi
+fi
 
 echo "PUBPRICE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1

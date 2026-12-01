@@ -894,14 +894,14 @@ router.post('/equipment', upload.array('images', 10), (req, res) => {
 
   db.prepare(`INSERT INTO equipment (id, name, slug, category, description, short_description,
     dimensions, weight_lbs, capacity_kids, age_range, setup_time_min, power_required,
-    price_hourly, price_4hr, price_daily, price_weekend, price_overnight, price_wet, price_extra_day, price_addon, deposit_amount,
+    price_4hr, price_daily, price_overnight, price_wet, price_extra_day, price_addon, deposit_amount,
     replacement_cost, manufacturer, model, serial_number, purchase_date, condition, status, featured, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     itemId, data.name, slug, data.category, data.description, data.short_description,
     data.dimensions, data.weight_lbs || null, data.capacity_kids || null, data.age_range,
     data.setup_time_min || 15, data.power_required || '1 standard outlet',
-    data.price_hourly || null, data.price_4hr || null, data.price_daily,
-    data.price_weekend || null, data.price_overnight || null, data.price_wet || null,
+    data.price_4hr || null, data.price_daily,
+    data.price_overnight || null, data.price_wet || null,
     parseFloat(data.price_extra_day), addonInput(data.price_addon), data.deposit_amount || 50,
     data.replacement_cost || null, data.manufacturer, data.model, data.serial_number,
     data.purchase_date || null, data.condition || 'excellent', statusInput(data.status, 'available'),
@@ -960,15 +960,15 @@ router.post('/equipment/:id', upload.array('images', 10), (req, res) => {
 
   db.prepare(`UPDATE equipment SET name=?, slug=?, category=?, description=?, short_description=?,
     dimensions=?, weight_lbs=?, capacity_kids=?, age_range=?, setup_time_min=?, power_required=?,
-    price_hourly=?, price_4hr=?, price_daily=?, price_weekend=?, price_overnight=?, price_wet=?, price_extra_day=?, price_addon=?, deposit_amount=?,
+    price_4hr=?, price_daily=?, price_overnight=?, price_wet=?, price_extra_day=?, price_addon=?, deposit_amount=?,
     replacement_cost=?, manufacturer=?, model=?, serial_number=?, purchase_date=?, condition=?,
     status=?, featured=?, sort_order=?, updated_at=datetime('now')
     WHERE id=?`).run(
     data.name, slug, data.category, data.description, data.short_description,
     data.dimensions, data.weight_lbs || null, data.capacity_kids || null, data.age_range,
     data.setup_time_min || 15, data.power_required || '1 standard outlet',
-    data.price_hourly || null, data.price_4hr || null, data.price_daily,
-    data.price_weekend || null, data.price_overnight || null, data.price_wet || null,
+    data.price_4hr || null, data.price_daily,
+    data.price_overnight || null, data.price_wet || null,
     parseFloat(data.price_extra_day), addonInput(data.price_addon), data.deposit_amount || 50,
     data.replacement_cost || null, data.manufacturer, data.model, data.serial_number,
     data.purchase_date || null, data.condition || 'excellent', statusInput(data.status, prevStatus),
