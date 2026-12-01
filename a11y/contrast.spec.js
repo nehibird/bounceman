@@ -167,6 +167,17 @@ const PAGES = [
 //                           #2ECC71 about 1.9:1) and both need a reachable fixture before
 //                           they can be audited -- logged as R28, not silently skipped.
 const PUBLIC_PAGES = [
+  // R28: the walk-up kiosk. It defines its OWN :root -- it is not wrapped in
+  // layouts/public.ejs -- so none of the site-wide token work reached it and it was never
+  // audited. /event renders with no required parameters, and it exercises every colour the
+  // two kiosk templates share (#FF6B35 gradient, the green check fill, the pay-button
+  // gradient), so auditing it covers success.ejs's surfaces too.
+  //
+  // /event/success is deliberately NOT here: it 302s to /event unless a real
+  // walk_up_registrations row is passed as reg_id, and hardcoding a seeded row id would be
+  // a brittle assertion that breaks the day the seed changes. Its template is covered
+  // source-side by ci/verify-kiosk.sh instead, which is deterministic.
+  ['public-event-kiosk', '/event', '.walkin-header'],
   ['public-home', '/'],
   ['public-equipment', '/equipment'],
   ['public-equipment-detail', '/equipment/pixel-quest'],
@@ -250,7 +261,7 @@ for (const theme of THEMES) {
   }
 }
 
-for (const [name, url] of PUBLIC_PAGES) {
+for (const [name, url, renderProof] of PUBLIC_PAGES) {
   test(`contrast: ${name}`, async ({ page }) => {
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(250);
@@ -258,8 +269,21 @@ for (const [name, url] of PUBLIC_PAGES) {
     // The same non-vacuity rule the calendar audits get: a page that did not render
     // is a page whose colours prove nothing. A customer page that 500s would
     // otherwise sail through a colour audit.
-    const footer = await page.locator('footer, .main-footer').count();
-    expect(footer, `${url} did not render a footer -- it probably did not render`)
+    //
+    // R28: the proof selector is now PER PAGE, because "does it have a footer?" is only a
+    // render proof for pages wrapped in layouts/public.ejs. /event is a standalone
+    // full-bleed kiosk page with its own <head> and no footer at all, so adding it to this
+    // list made the audit fail with "did not render a footer" on a page that had rendered
+    // perfectly. The guard was right and the heuristic was wrong for that page.
+    //
+    // The fix keeps the guard at full strength rather than relaxing it: a page may name its
+    // own proof-of-render selector as a third element, and anything that does not defaults
+    // to the footer. Weakening this to "did we get any HTML" would hand back exactly what
+    // G1 was written to prevent -- a page that aborted contributing zero findings and
+    // reading as a pass.
+    const proof = renderProof || 'footer, .main-footer';
+    const seen = await page.locator(proof).count();
+    expect(seen, `${url} did not render ${proof} -- it probably did not render`)
       .toBeGreaterThan(0);
 
     const results = await new AxeBuilder({ page })

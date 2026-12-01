@@ -7,9 +7,24 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
-    :root { --bm-orange: #FF6B35; --bm-blue: #004E89; --bm-green: #2ECC71; }
+        /* R28, 2026-11-30. These two kiosk pages define their OWN :root and were never in the
+       contrast audit, so three surfaces carrying white text had been failing unseen.
+       Measured with white (#ffffff):
+         #b84a12 gradient start  2.84:1   FAIL (fails even the 3:1 large-text threshold)
+         #C2410C gradient end    2.24:1   FAIL
+         #047857 --bm-green      2.10:1   FAIL   <- the success check icon
+         #065F46 pay grad end    2.87:1   FAIL   <- the PAY button, on a kiosk
+         #004E89 --bm-blue       8.57:1   PASS   <- left exactly as it is
+       Nehemiah's decision of 2026-11-30 was to deepen the fill where white text sits on it.
+       The replacements reuse tokens already validated on the public site in R23/R27 rather
+       than inventing colours:
+         orange  #b84a12 -> #C2410C   5.22 / 5.18  both PASS   (hue 20deg vs the original 16deg)
+         green   #047857 -> #065F46   5.48 / 7.68  both PASS
+       A full-bleed kiosk gradient is the page's identity, so both stops were chosen to pass
+       rather than flattening it to one colour or putting the headings on a dark plate. */
+    :root { --bm-orange: #b84a12; --bm-blue: #004E89; --bm-green: #047857; }
     * { box-sizing: border-box; }
-    body { font-family: 'Nunito', sans-serif; background: linear-gradient(135deg, #FF6B35 0%, #FF8F65 100%); min-height: 100vh; margin: 0; padding: 16px; }
+    body { font-family: 'Nunito', sans-serif; background: linear-gradient(135deg, #b84a12 0%, #C2410C 100%); min-height: 100vh; margin: 0; padding: 16px; }
     .walkin-container { max-width: 480px; margin: 0 auto; }
     .walkin-header { text-align: center; color: white; margin-bottom: 20px; padding-top: 10px; }
     .walkin-header h1 { font-size: 28px; font-weight: 800; margin: 0; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
@@ -32,8 +47,8 @@
     .total-bar { background: var(--bm-blue); color: white; border-radius: 16px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; box-shadow: 0 4px 15px rgba(0,78,137,0.3); }
     .total-bar .label { font-size: 16px; font-weight: 600; }
     .total-bar .amount { font-size: 28px; font-weight: 800; }
-    .btn-pay { background: linear-gradient(135deg, #2ECC71, #27AE60); color: white; border: none; border-radius: 16px; padding: 18px; font-size: 18px; font-weight: 700; width: 100%; box-shadow: 0 6px 20px rgba(46,204,113,0.4); transition: all 0.2s; }
-    .btn-pay:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(46,204,113,0.5); color: white; }
+    .btn-pay { background: linear-gradient(135deg, #047857, #065F46); color: white; border: none; border-radius: 16px; padding: 18px; font-size: 18px; font-weight: 700; width: 100%; box-shadow: 0 6px 20px rgba(46,204,113,0.4); transition: all 0.2s; }
+    .btn-pay:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(4,120,87,0.5); color: white; }
     .btn-pay:disabled { background: #ccc; box-shadow: none; transform: none; }
     .error-msg { background: #fee2e2; color: #991b1b; border-radius: 12px; padding: 12px 16px; font-size: 14px; display: none; margin-bottom: 12px; }
     .loading { display: none; text-align: center; padding: 20px; color: white; font-size: 16px; }
@@ -308,7 +323,7 @@
     var totalBar = document.getElementById('totalBar');
     if (selectedMethod === 'google_review') {
       totalEl.textContent = 'FREE';
-      totalBar.style.background = 'linear-gradient(135deg,#2ECC71,#27AE60)';
+      totalBar.style.background = 'linear-gradient(135deg,#047857,#065F46)';
     } else if (selectedMethod === 'cash') {
       totalEl.textContent = '$' + (kidCount * pricePerKid).toFixed(0) + ' cash';
       totalBar.style.background = '';
