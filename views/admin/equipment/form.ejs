@@ -186,6 +186,7 @@
           <label class="form-label">Status</label>
           <select name="status" class="form-select">
             <option value="available" ${item && item.status === 'available' ? 'selected' : ''}>Available</option>
+            <option value="hidden" ${item && item.status === 'hidden' ? 'selected' : ''}>Hidden — kept in inventory, off the website</option>
             <option value="maintenance" ${item && item.status === 'maintenance' ? 'selected' : ''}>Maintenance</option>
             <option value="retired" ${item && item.status === 'retired' ? 'selected' : ''}>Retired</option>
           </select>

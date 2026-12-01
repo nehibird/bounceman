@@ -8,6 +8,20 @@ function addonInput(v) {
   const n = parseFloat(v);
   return (isNaN(n) || n <= 0) ? null : n;
 }
+
+// R35: `status` is load-bearing -- every public and admin booking query filters on
+// status = 'available', so 'hidden' is what keeps a unit off the website. The edit form's
+// <select> offered only available/maintenance/retired, so a row stored as 'hidden'
+// rendered with NO option selected, the browser submitted the FIRST option, and
+// `data.status || 'available'` stored it -- publishing the unit on a save that never
+// touched the status field. An unrecognised value must never win: it falls back to what
+// is already stored, so a status this form cannot represent survives a round trip.
+const EQUIPMENT_STATUSES = ['available', 'hidden', 'maintenance', 'retired'];
+function statusInput(v, current) {
+  const s = String(v === null || v === undefined ? '' : v).trim();
+  if (EQUIPMENT_STATUSES.includes(s)) return s;
+  return EQUIPMENT_STATUSES.includes(String(current || '')) ? String(current) : 'available';
+}
 const { getDb } = require('../db');
 const plaidSync = require('../lib/plaid-sync');
 const { requireAuth, requireAdmin } = require('./auth');
@@ -890,7 +904,7 @@ router.post('/equipment', upload.array('images', 10), (req, res) => {
     data.price_weekend || null, data.price_overnight || null, data.price_wet || null,
     parseFloat(data.price_extra_day), addonInput(data.price_addon), data.deposit_amount || 50,
     data.replacement_cost || null, data.manufacturer, data.model, data.serial_number,
-    data.purchase_date || null, data.condition || 'excellent', data.status || 'available',
+    data.purchase_date || null, data.condition || 'excellent', statusInput(data.status, 'available'),
     data.featured ? 1 : 0, data.sort_order || 0
   );
 
@@ -940,6 +954,10 @@ router.post('/equipment/:id', upload.array('images', 10), (req, res) => {
 
   const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
+  // R35: the stored status is the fallback when the submitted one is unrecognised.
+  const prevStatus = (db.prepare('SELECT status FROM equipment WHERE id = ?')
+    .get(req.params.id) || {}).status;
+
   db.prepare(`UPDATE equipment SET name=?, slug=?, category=?, description=?, short_description=?,
     dimensions=?, weight_lbs=?, capacity_kids=?, age_range=?, setup_time_min=?, power_required=?,
     price_hourly=?, price_4hr=?, price_daily=?, price_weekend=?, price_overnight=?, price_wet=?, price_extra_day=?, price_addon=?, deposit_amount=?,
@@ -953,7 +971,7 @@ router.post('/equipment/:id', upload.array('images', 10), (req, res) => {
     data.price_weekend || null, data.price_overnight || null, data.price_wet || null,
     parseFloat(data.price_extra_day), addonInput(data.price_addon), data.deposit_amount || 50,
     data.replacement_cost || null, data.manufacturer, data.model, data.serial_number,
-    data.purchase_date || null, data.condition || 'excellent', data.status || 'available',
+    data.purchase_date || null, data.condition || 'excellent', statusInput(data.status, prevStatus),
     data.featured ? 1 : 0, data.sort_order || 0, req.params.id
   );
 
