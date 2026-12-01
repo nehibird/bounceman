@@ -35,8 +35,15 @@ router.get('/availability', (req, res) => {
 // Public API: Equipment list
 router.get('/equipment', (req, res) => {
   const db = getDb();
+  // R37: price_weekend is NOT selected here, deliberately. Nothing in the pricing engine
+  // reads it -- the duration allowlist is ['4hr','daily','overnight'] (routes/booking.js)
+  // and getPrice reads only price_4hr, price_overnight and price_daily -- so publishing it
+  // advertised a price no customer can book. It served `Cornhole Set | daily 100 |
+  // weekend 20`, a $20 weekend price for a $100 item, left over from the two-row cornhole
+  // hack. price_wet STAYS: its upcharge has been 0 since 2026-07, but it is still read as
+  // the wet/dry capability flag (`price_wet !== null` is what offers the wet option).
   const equipment = db.prepare(`SELECT e.id, e.name, e.slug, e.category, e.short_description, e.dimensions,
-    e.capacity_kids, e.age_range, e.price_daily, e.price_weekend, e.price_wet, e.featured,
+    e.capacity_kids, e.age_range, e.price_daily, e.price_wet, e.featured,
     (SELECT image_path FROM equipment_images WHERE equipment_id = e.id AND is_primary = 1 LIMIT 1) as image
     FROM equipment e WHERE e.status = 'available' ORDER BY e.sort_order`).all();
   res.json(equipment);
