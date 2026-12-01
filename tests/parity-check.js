@@ -9,6 +9,10 @@ db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("de
 db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("damage_waiver_fee","0");
 db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("extra_day_price","0");
 db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("buffer_min","120");
+// R25: this suite SEEDS wetdry_hours = 48 itself, two lines down. It therefore proves
+// the wet-to-dry implementation works AT 48 HOURS. It says nothing about production,
+// where the live setting is 0 and the rule is inert by Nehemiah's decision of
+// 2026-11-30. Do not read a green run here as the rule being active.
 db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run("wetdry_hours","48");
 const eName = "Parity Test";
 function makeEq(daily, p4hr, extraDay, wetP) {
