@@ -11,7 +11,9 @@ SECRET=$(openssl rand -hex 32)
 cleanup(){ docker rm -f "$NAME" >/dev/null 2>&1; rm -rf "$WORK"; }
 trap cleanup EXIT
 rm -rf "$WORK"; mkdir -p "$WORK/data" "$WORK/uploads"
-cp /opt/bounceman/data/bounceman.db "$WORK/data/bounceman.db"; chmod -R 777 "$WORK"
+bash /opt/bounceman/ci/snapshot-db.sh "$WORK/data/bounceman.db" || {
+  echo "BROKEN GATE: could not snapshot the production database"; exit 1; }
+chmod -R 777 "$WORK"
 docker rm -f "$NAME" >/dev/null 2>&1
 docker run -d --name "$NAME" -p 127.0.0.1:$PORT:3200 \
   -v "$WORK/data":/app/data -v "$WORK/uploads":/app/uploads \

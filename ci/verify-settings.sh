@@ -54,14 +54,8 @@ mkdir -p "$WORK/data" "$WORK/fresh" "$WORK/probe"
 # VACUUM INTO from a READ-ONLY connection writes a consistent single file including the WAL,
 # touches nothing in data/, and needs no checkpoint of the live database (a checkpoint would
 # be a write). See R41 for the same fix across the other gates and the titan seed.
-docker run --rm -v /opt/bounceman/data:/src:ro -v "$WORK/data":/dst "$IMG" node -e '
-  const Database = require("/app/node_modules/better-sqlite3");
-  const db = new Database("/src/bounceman.db", { readonly: true });
-  // the SQL needs single quotes round the path, and a literal one would end the shell
-  // string this script is wrapped in -- so build it rather than type it.
-  const q = String.fromCharCode(39);
-  db.exec("VACUUM INTO " + q + "/dst/bounceman.db" + q);
-' >/dev/null 2>&1
+bash /opt/bounceman/ci/snapshot-db.sh "$WORK/data/bounceman.db" || {
+  echo "BROKEN GATE: could not snapshot the production database"; exit 1; }
 if [ ! -s "$WORK/data/bounceman.db" ]; then
   echo "BROKEN GATE: could not snapshot the database"; exit 1
 fi

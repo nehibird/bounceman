@@ -42,13 +42,8 @@ mkdir -p "$WORK/data" "$WORK/uploads"
 # commits sit in bounceman.db-wal until SQLite checkpoints them, and copying one of the
 # three files silently drops everything since the last checkpoint. VACUUM INTO from a
 # READ-ONLY connection includes the WAL, writes one file, and touches nothing in data/.
-docker run --rm -v "$SRC/data":/src:ro -v "$WORK/data":/dst "$IMG" node -e '
-  const Database = require("/app/node_modules/better-sqlite3");
-  const db = new Database("/src/bounceman.db", { readonly: true });
-  // a literal single quote would end the shell string this is wrapped in
-  const q = String.fromCharCode(39);
-  db.exec("VACUUM INTO " + q + "/dst/bounceman.db" + q);
-' >/dev/null 2>&1
+bash /opt/bounceman/ci/snapshot-db.sh "$WORK/data/bounceman.db" || {
+  echo "BROKEN GATE: could not snapshot the production database"; exit 1; }
 [ -s "$WORK/data/bounceman.db" ]
 
 # ---- 1. SOURCE: the public select must not name a dead price -------------------

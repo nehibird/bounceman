@@ -25,10 +25,12 @@ cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 cleanup
 mkdir -p "$WORK/data" "$WORK/uploads"
-cp /opt/bounceman/data/bounceman.db "$WORK/data/bounceman.db"
+bash /opt/bounceman/ci/snapshot-db.sh "$WORK/data/bounceman.db" || {
+  echo "BROKEN GATE: could not snapshot the production database"; exit 1; }
 # A pristine second copy, so "did the migration change internal_notes?" can be answered
 # by comparison rather than by trust.
-cp /opt/bounceman/data/bounceman.db "$WORK/pristine.db"
+bash /opt/bounceman/ci/snapshot-db.sh "$WORK/pristine.db" || {
+  echo "BROKEN GATE: could not snapshot the production database"; exit 1; }
 
 docker run -d --name "$NAME" -p 127.0.0.1:3293:3200 \
   -v "$WORK/data":/app/data -v "$WORK/uploads":/app/uploads \

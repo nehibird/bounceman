@@ -68,9 +68,18 @@ rm -f "$TMP"
 # is copied over on every run, and the test database is removed first because
 # tests/global-setup.js only seeds when it is ABSENT -- without the delete, the fresh copy
 # sits there unused and this whole comment buys nothing.
-scp -q "$VPS":/opt/bounceman/data/bounceman.db "$REMOTE":/tmp/bm-prod-seed.db 2>/dev/null \
-  || ssh -n "$VPS" 'cat /opt/bounceman/data/bounceman.db' > /tmp/bm-seed-relay.db 2>/dev/null \
+# R41: ship a SNAPSHOT, not the bare file. The database is in WAL mode, so
+# bounceman.db alone is missing every commit since the last checkpoint -- measured
+# 2026-12-01 as 125 settings rows against production's 126, with 650 KB sitting in the
+# -wal. This gate was re-pointed at production data precisely so it would see real rows;
+# shipping a file that can be hours stale defeats that.
+ssh -n "$VPS" 'bash /opt/bounceman/ci/snapshot-db.sh /tmp/bm-prod-snapshot.db' >/dev/null 2>&1 || {
+  echo "BROKEN GATE: could not snapshot the production database on the VPS."
+  echo "CONTRAST_FAILED=1"; exit 1; }
+scp -q "$VPS":/tmp/bm-prod-snapshot.db "$REMOTE":/tmp/bm-prod-seed.db 2>/dev/null \
+  || ssh -n "$VPS" 'cat /tmp/bm-prod-snapshot.db' > /tmp/bm-seed-relay.db 2>/dev/null \
   && { [ -s /tmp/bm-seed-relay.db ] && scp -q /tmp/bm-seed-relay.db "$REMOTE":/tmp/bm-prod-seed.db; rm -f /tmp/bm-seed-relay.db; }
+ssh -n "$VPS" 'rm -f /tmp/bm-prod-snapshot.db' >/dev/null 2>&1 || true
 SEED_BYTES=$(ssh -n "$REMOTE" 'stat -c%s /tmp/bm-prod-seed.db 2>/dev/null || echo 0' | tr -d ' \n')
 if [ "${SEED_BYTES:-0}" -lt 4000000 ]; then
   echo "BROKEN GATE: the production seed did not reach titan (got ${SEED_BYTES} bytes)."

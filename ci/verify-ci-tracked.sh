@@ -64,5 +64,39 @@ for d in ci a11y layout; do
   grep -qxF "$d" .dockerignore && ok "$d is in .dockerignore" || bad "$d is not in .dockerignore"
 done
 
+# ---- R41: no gate may copy the LIVE database directly -------------------------
+# 43 gates shared the line `cp /opt/bounceman/data/bounceman.db ...`. In WAL mode that
+# copies one of three files and drops every commit since the last checkpoint, so each of
+# them audited a database that could be hours behind production while reporting
+# confidently. They all call ci/snapshot-db.sh now. Without this assertion the next gate
+# written reintroduces it -- which is how 43 came to share it in the first place.
+# Comments are stripped: several gates explain the bug by quoting the broken command, and
+# that prose is worth keeping.
+BARE=$(python3 - <<'PY'
+import glob, os, re
+hits = []
+for p in sorted(glob.glob('/opt/bounceman/ci/*.sh')):
+    if os.path.basename(p) == 'snapshot-db.sh':
+        continue
+    for i, line in enumerate(open(p, encoding='utf-8'), 1):
+        if line.strip().startswith('#'):
+            continue
+        body = line.split('#')[0]
+        if re.search(r'\b(cp|scp)\b[^|&]*/opt/bounceman/data/bounceman\.db', body):
+            hits.append('%s:%d' % (os.path.basename(p), i))
+print(' '.join(hits))
+PY
+)
+if [ -z "$BARE" ]; then
+  ok "no gate copies the live database directly (all use ci/snapshot-db.sh)"
+else
+  bad "gate(s) copy the live database instead of snapshotting it, so they audit data missing the WAL" "$BARE"
+fi
+if [ -x /opt/bounceman/ci/snapshot-db.sh ]; then
+  ok "ci/snapshot-db.sh exists and is executable"
+else
+  bad "ci/snapshot-db.sh is missing or not executable -- every gate's database copy depends on it"
+fi
+
 echo "CITRACKED_FAILED=$fails"
 [ "$fails" -eq 0 ] || exit 1

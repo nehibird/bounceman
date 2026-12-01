@@ -36,7 +36,8 @@ cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 cleanup
 mkdir -p "$WORK/data" "$WORK/uploads"
-cp /opt/bounceman/data/bounceman.db "$WORK/data/bounceman.db"
+bash /opt/bounceman/ci/snapshot-db.sh "$WORK/data/bounceman.db" || {
+  echo "BROKEN GATE: could not snapshot the production database"; exit 1; }
 
 # ---- 1. SOURCE: the allowlist exists and knows about 'hidden' ------------------
 if grep -qF 'const EQUIPMENT_STATUSES' "$ADMIN"; then ok "admin.js declares an EQUIPMENT_STATUSES allowlist"
