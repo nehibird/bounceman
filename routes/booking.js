@@ -210,9 +210,14 @@ router.get('/select', (req, res) => {
 // Check availability for multiple items on a date
 router.post('/check-date', (req, res) => {
   const db = getDb();
-  const { date, equipment_ids, start_time, end_time, duration, days } = req.body;
+  const { date, equipment_ids, start_time, end_time, duration, days, day_only } = req.body;
 
-  if (!date || !equipment_ids?.length) {
+  // S3 fix: the homepage date check has no unit to ask about -- its question is "is that
+  // day open at all", not "is this item free". It sends day_only, which skips the
+  // per-item loop below and still answers on blocked dates and the policy rules.
+  // ADDITIVE: an empty equipment_ids WITHOUT day_only still errors exactly as before, so
+  // step 1's existing script is untouched.
+  if (!date || (!day_only && !equipment_ids?.length)) {
     return res.json({ available: false, message: 'Date and equipment required' });
   }
 
@@ -233,7 +238,7 @@ router.post('/check-date', (req, res) => {
   }
 
   const unavailable = [];
-  for (const eqId of equipment_ids) {
+  for (const eqId of (day_only ? [] : equipment_ids)) {
     const eqInfo = db.prepare('SELECT name, quantity FROM equipment WHERE id = ?').get(eqId);
     let isUnavailable = false;
 
