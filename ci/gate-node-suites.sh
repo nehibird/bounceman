@@ -23,13 +23,21 @@ echo "  suites lacking a failure exit: $missing"
 [ $missing -gt 0 ] && { echo "ABORT: exit-code gating is not valid for all suites"; exit 1; }
 echo
 
-fails=0; assertions=0
+# R34: count SKIPs as well as PASSes. A suite that steps over a block prints SKIP and keeps
+# a zero exit code, so this script's reassuring PASS_ASSERTIONS total shrank from 1129 to
+# 1120 every evening -- quiet-hours.test.js skipped nine assertions once the real clock
+# entered 9 PM-8 AM CT -- and nothing here looked. The suite was honest; the gate was not
+# listening. A count that silently drops is worse than no count, because it reads as proof.
+# Skips are REPORTED, not failed: some are legitimate. But they can no longer be invisible.
+fails=0; assertions=0; skips=0
 for t in $SUITES; do
   out=$(docker run --rm -v /opt/bounceman/tests:/app/tests:ro -e NODE_ENV=test -e TZ=America/Chicago \
         bounceman-web:candidate node "tests/$t.test.js" 2>&1)
   rc=$?
   n=$(printf '%s\n' "$out" | grep -cE '(^|[[:space:]])PASS([[:space:]]|:)' || true)
   assertions=$((assertions + n))
+  sk=$(printf '%s\n' "$out" | grep -cE '(^|[[:space:]])SKIP([[:space:]]|:)' || true)
+  skips=$((skips + sk))
   summary=$(printf '%s\n' "$out" \
     | grep -iE 'All tests passed|All [0-9]+ passed|passed [0-9]+, failed [0-9]+|[0-9]+ passed, [0-9]+ failed|Failed: [0-9]+' \
     | tail -1 | sed 's/^[[:space:]]*//')
@@ -37,8 +45,13 @@ for t in $SUITES; do
     fails=$((fails+1)); printf 'FAILED  %-26s rc=%s  %s\n' "$t" "$rc" "$summary"
     printf '%s\n' "$out" | grep -iE '^[[:space:]]*(FAIL|not ok)' | head -5 | sed 's/^/        | /'
   else
-    printf 'ok      %-26s %s\n' "$t" "$summary"
+    if [ "${sk:-0}" -gt 0 ]; then
+      printf 'ok      %-26s %s  [%s SKIPPED]\n' "$t" "$summary" "$sk"
+      printf '%s\n' "$out" | grep -E '(^|[[:space:]])SKIP([[:space:]]|:)' | head -3 | sed 's/^/        | /'
+    else
+      printf 'ok      %-26s %s\n' "$t" "$summary"
+    fi
   fi
 done
 echo
-echo "SUITES_FAILED=$fails   PASS_ASSERTIONS=$assertions"
+echo "SUITES_FAILED=$fails   PASS_ASSERTIONS=$assertions   SKIPPED=$skips"

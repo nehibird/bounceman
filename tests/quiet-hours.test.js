@@ -126,10 +126,27 @@ async function main() {
   t('still parked',            q()[0].status, 'queued');
   t('nothing sent',            sent.length, 0);
 
-  process.env.SMS_QUIET_START_HOUR = '21';  // reopen: "now" is outside the window
-  process.env.SMS_QUIET_END_HOUR = '8';
-  if (sms.inQuietHours()) { console.log('  SKIP  drain-sends (real clock is inside 9 PM-8 AM CT)'); }
-  else {
+  // R34, 2026-11-30. This used to set 21/8 and comment "reopen: now is outside the window".
+  // That is only true by day. After 9 PM Central the real clock is INSIDE 21->8, so
+  // inQuietHours() returned true and the whole block below was skipped -- nine assertions
+  // that never ran between 9 PM and 8 AM. The suite was honest about it (it printed a SKIP
+  // line), but gate-node-suites.sh counts PASS lines and never looked at SKIP, so its total
+  // silently fell from 1129 to 1120 every evening with nothing to explain it. Measured: 48
+  // PASS lines at 8 PM, 39 at 10 PM.
+  //
+  // The suite already knew the trick -- further up it sets 0/24 to force "now" INSIDE the
+  // window. This is the inverse: a one-hour window two hours ahead of the current Central
+  // hour, which cannot contain the current hour at any time of day, including across
+  // midnight. 23 -> start 1, end 2 -> 23 >= 1 && 23 < 2 -> false. 22 -> start 0, end 1 ->
+  // start is not > end, so 22 >= 0 && 22 < 1 -> false.
+  //
+  // The skip is replaced by an ASSERTION. If the window ever fails to exclude "now", that is
+  // a real failure to look at, not a block to quietly step over.
+  const ctHour = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }));
+  process.env.SMS_QUIET_START_HOUR = String((ctHour + 2) % 24);
+  process.env.SMS_QUIET_END_HOUR = String((ctHour + 3) % 24);
+  t('the reopen window excludes the current hour, at any hour', sms.inQuietHours(), false);
+  {
     d = await (sms.drainSmsQueue());
     t('sends after 8 AM',   d.sent, 1);
     t('Twilio got it',      sent.length, 1);
