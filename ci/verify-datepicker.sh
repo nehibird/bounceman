@@ -83,8 +83,15 @@ fi
 
 # ---- and the homepage's own date check must still be the native input S3 shipped,
 # ---- not something that quietly started depending on flatpickr again.
-if grep -qF 'type="date"' "$WORK/no_.html"; then ok "the homepage date check is still a native input"
-else bad "the homepage no longer has a native date input -- S3's date check is gone"; fi
+# The homepage deliberately has NO date input since 2026-12-01 (Nehemiah's call -- it
+# competed with the hero's Book Now, and /booking step 1 is a date picker). What still
+# matters here is the original point of this gate: the homepage must not pull flatpickr
+# for a widget it no longer has. That is asserted in the loop above.
+if grep -qF 'type="date"' "$WORK/no_.html"; then
+  bad "the homepage has a native date input again -- it was removed by decision; if that is intended, update this gate and verify-convert.sh together"
+else
+  ok "the homepage carries no date input (removed by decision 2026-12-01)"
+fi
 
 echo "DATEPICKER_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1

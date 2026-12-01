@@ -54,6 +54,11 @@ app.locals.getReviewStats = require('./lib/helpers').getReviewStats;
 // consistency of name/address/phone across copy and structured data, and duplicated
 // blocks drift apart the first time one of them is edited.
 app.locals.trustStrip = require('./lib/helpers').trustStrip;
+// The proof bar that replaced the homepage date check (2026-12-01). Registered HERE
+// because exporting a helper from lib/helpers.js does not make it reachable from a
+// template -- the views see only what is attached to app.locals, and missing this line
+// is a 500 on the homepage, not a missing section.
+app.locals.proofBar = require('./lib/helpers').proofBar;
 // S3: the inline date check for the three scored key pages. A helper for the same reason
 // as trustStrip -- one implementation, so the three pages cannot drift apart.
 app.locals.dateCheck = require('./lib/helpers').dateCheck;

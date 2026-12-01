@@ -68,7 +68,17 @@ for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-wa
 done
 
 # ---- clause 2: CHECK A DATE, present AND wired ------------------------------
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+# THE HOMEPAGE NO LONGER CARRIES AN INLINE DATE INPUT, by Nehemiah's decision of
+# 2026-12-01: it sat directly below a hero that already has Book Now, and step 1 of
+# /booking is itself a date picker, so it was a second worse copy of the primary CTA
+# competing for the same click. S3 added it reaching for this rubric clause, but that was
+# an inference from a published category name -- the 248 questions are private and no gain
+# was ever measured. A guess at a rubric does not outrank the owner's read of his funnel.
+#
+# SAY PLAINLY WHAT THIS MIGHT COST: if the rubric does credit an inline check on a key
+# page, the homepage may lose that clause. The two unit pages still carry it, and the
+# homepage still routes a renter to a date picker in one click. That is the trade he chose.
+for pair in "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   if has "$f" 'id="date-check"' && has "$f" 'type="date"' && has "$f" '/booking/check-date'; then
     ok "$p carries a date input wired to /booking/check-date"
@@ -76,6 +86,13 @@ for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-wa
     bad "$p is missing the date check (rubric: check a date)"
   fi
 done
+# The homepage must still get a renter to a date in one click, or the clause is lost
+# outright rather than traded.
+if has "$HOME_F" 'href="/booking"'; then
+  ok "/ routes to the booking date step in one click (no inline input by design)"
+else
+  bad "/ has no link to /booking -- the date check was removed AND nothing replaced the path to it"
+fi
 
 # ---- clause 2b: IT ACTUALLY ANSWERS. the assertion I did not have. ----------
 # the homepage path: no unit, so day_only

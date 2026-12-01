@@ -140,9 +140,12 @@ test('S7: the booking CTA and the date input are big enough to tap', async ({ pa
   // therefore returned null and the test failed on a page that is perfectly fine. A tap
   // target that is not rendered cannot be measured, so the question is only ever about the
   // one a thumb can actually reach.
+  // S3's homepage date input was removed 2026-12-01 (Nehemiah's call: it competed with
+  // the hero's Book Now, and /booking step 1 is a date picker). The booking CTA is now the
+  // only tap target on the homepage conversion path, which makes its size matter MORE,
+  // not less -- and there are two of them to check, since the proof bar adds a second.
   const targets = [
     ['.btn-book-now', 'the booking CTA'],
-    ['#date-check input[type="date"]', "S3's homepage date input"],
   ];
   for (const [sel, what] of targets) {
     const attached = await page.locator(sel).count();

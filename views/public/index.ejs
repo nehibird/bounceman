@@ -51,17 +51,18 @@
   })();
 </script>
 
-<!-- S3: the inline date check. The middle rubric clause -- "can a renter check a
-     date" -- measured ZERO on this page: no date input anywhere. -->
-${dateCheck({ label: "Check your date" })}
+<!-- Proof bar. Replaces S3's inline date check, removed 2026-12-01 on Nehemiah's call:
+     it sat directly below a hero that already has Book Now, and step 1 of /booking is a
+     date picker, so it was a second worse copy of the primary CTA competing for the same
+     click. S3's rubric clause was an inference from a category name, never a measured
+     gain. The numbers below are read live from the database. -->
+${proofBar()}
 
 <!-- S2: page-level structured data. The homepage had none of its own and it carries
      85% of the website score. FAQPage + ItemList + OfferCatalog + GeoCircle. -->
 ${faqJsonLd(homeFaqQa())}
 ${homeDiscoveryJsonLd()}
 
-<!-- Trust block (S1) -- rendered from lib/helpers.js trustStrip() -->
-${trustStrip()}
 
 <!-- How It Works -->
 <section class="py-5 fun-bg" style="background:white">
@@ -218,6 +219,11 @@ ${featured.length > 0 ? featured.map((item, idx) => `
     </div>
   </div>
 </section>
+
+<!-- Trust block (S1). MOVED DOWN 2026-12-01 on Nehemiah's call -- it read as a wall of
+     policy numbers immediately under the hero. Every fact is unchanged and still on the
+     page (and in llms.txt and the JSON-LD); only its position moved. -->
+${trustStrip()}
 
 <!-- /bounceintobiz had no inbound links. It is a conference demo of the platform, not a rental page, so it gets a quiet line at the very bottom rather than a spot in the customer funnel. -->
 <p class="text-center text-muted small py-3 mb-0">This booking site is a custom platform. <a href="/bounceintobiz">See how it works</a>.</p>
