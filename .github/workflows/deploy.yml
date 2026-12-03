@@ -1,0 +1,91 @@
+# Hardened deploy for Bounce Man.
+#
+# This workflow is deliberately THIN. Every piece of deploy logic -- gates, build,
+# candidate smoke, data backup, swap, production verify, auto-rollback, prune -- lives
+# in /opt/deploy/deploy.sh on the VPS, so a lesson learned here is not re-learned the
+# hard way on the next site. The workflow's job is to make that pipeline IMPOSSIBLE TO
+# SKIP and to leave an audit trail.
+#
+# The SSH key in VPS_DEPLOY_KEY is pinned to a forced command
+# (restrict,command="/opt/deploy/deploy-gate.sh"). It cannot open a shell and cannot run
+# anything but deploy/smoke/rollback/status against a known project. Never give Actions
+# an unrestricted key on this box -- it runs seven businesses.
+#
+# DRIVER EXIT CODES, surfaced below as-is:
+#   0 deployed and verified   1 build failed, auto-rolled back, rollback healthy
+#   2 MANUAL ACTION NEEDED    3 a gate failed; nothing was changed
+name: Deploy
+
+on:
+  push:
+    branches: [fix/review-2026-10-30]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "what to do"
+        type: choice
+        default: smoke
+        options: [smoke, deploy, rollback]
+
+concurrency:
+  # Never two deploys of this project at once. The driver also takes an flock on the
+  # VPS; this is the polite layer and that one is the real guarantee.
+  group: deploy-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    env:
+      PROJECT: bounceman
+      ACTION: ${{ github.event.inputs.action || 'deploy' }}
+    steps:
+      - name: Load the deploy key
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_DEPLOY_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          # Pin the host key rather than trusting whatever answers first. accept-new
+          # would happily accept an impostor on a fresh runner.
+          printf '%s\n' "${{ secrets.VPS_HOST_KEY }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Run the pipeline on the VPS
+        id: run
+        run: |
+          set -uo pipefail
+          SHA='${{ github.sha }}'
+          echo "::notice::$ACTION $PROJECT at $SHA"
+          # This command string is the ONLY thing the forced-command gate accepts. It
+          # splits it into a fixed word list and never hands it to a shell.
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              root@"${{ secrets.VPS_HOST }}" "$ACTION $PROJECT $SHA" 2>&1 | tee driver.log
+          rc=${PIPESTATUS[0]}
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit $rc
+
+      - name: Explain the outcome
+        if: always()
+        run: |
+          case "${{ steps.run.outputs.rc }}" in
+            0) echo "::notice::deployed and verified against production" ;;
+            1) echo "::error::the new build failed production verification and was AUTOMATICALLY ROLLED BACK. The previous image is live and healthy. Investigate before retrying." ;;
+            2) echo "::error::MANUAL ACTION NEEDED -- rollback did not succeed. SSH in and check docker ps / docker logs NOW." ;;
+            3) echo "::error::a gate failed. Nothing was changed; the site is exactly as it was." ;;
+            *) echo "::error::unexpected driver exit code '${{ steps.run.outputs.rc }}'" ;;
+          esac
+
+      - name: Keep the driver log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deploy-log-${{ github.sha }}
+          path: driver.log
+          retention-days: 30
