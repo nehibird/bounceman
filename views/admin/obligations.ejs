@@ -9,6 +9,12 @@
 </div>
 
 <div class="alert alert-light border small">
+  <strong>A green &ldquo;looks paid&rdquo; line means the debit is already in your bank feed.</strong>
+  It is matched on amount and date only, never on who was paid — so read the payee before you
+  confirm it. Nothing is ever marked paid automatically.
+</div>
+
+<div class="alert alert-light border small">
   <strong>Only some of these are business expenses.</strong>
   <span class="badge bg-secondary">expense</span> books to the expenses table.
   <span class="badge bg-info text-dark">liability</span> repays a debt whose asset was already expensed — booking it again would double-count.
@@ -28,8 +34,21 @@
         <tbody>
         ${obligations.length ? obligations.map(function(o) {
           const badge = o.kind === 'expense' ? 'bg-secondary' : (o.kind === 'liability' ? 'bg-info text-dark' : 'bg-warning text-dark');
+          // R42: bank descriptions come from Plaid, so they are escaped. The hand-entered
+          // fields above are not, which is pre-existing and tracked separately.
+          const esc = function(s) {
+            return String(s == null ? '' : s)
+              .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+          };
+          const m = o.bankMatch;
+          const matchLine = m
+            ? '<div class="small text-success mt-1">Looks paid — ' + esc(m.posted_date) + ', '
+              + esc(String(m.description).slice(0, 48)) + ' &minus;$' + Math.abs(m.amount).toFixed(2)
+              + (m.account ? ' <span class="text-muted">(' + esc(m.account) + ')</span>' : '') + '</div>'
+            : '';
           const next = o.next
-            ? '<span class="' + (o.next.overdue ? 'text-danger fw-semibold' : '') + '">' + o.next.period + (o.next.overdue ? ' — overdue' : '') + '</span>'
+            ? '<span class="' + (o.next.overdue ? 'text-danger fw-semibold' : '') + '">' + o.next.period + (o.next.overdue ? ' — overdue' : '') + '</span>' + matchLine
             : '<span class="text-muted">nothing owed</span>';
           return '<tr' + (o.active ? '' : ' class="opacity-50"') + '>' +
             '<td><strong>' + o.name + '</strong>' + (o.notes ? '<br><span class="text-muted" style="font-size:.75rem">' + String(o.notes).slice(0,150) + '</span>' : '') + '</td>' +
@@ -41,7 +60,10 @@
             '<td class="text-end text-nowrap">' +
               (o.next ? '<form method="POST" action="/admin/obligations/' + o.id + '/pay" class="d-inline">' +
                 '<input type="hidden" name="period" value="' + o.next.period + '">' +
-                '<button class="btn btn-sm btn-success">Mark ' + o.next.period + ' paid</button></form> ' : '') +
+                (m ? '<input type="hidden" name="paid_date" value="' + esc(m.posted_date) + '">' : '') +
+                '<button class="btn btn-sm ' + (m ? 'btn-success' : 'btn-outline-success') + '">' +
+                (m ? 'Confirm paid — ' + esc(m.posted_date) : 'Mark ' + o.next.period + ' paid') +
+                '</button></form> ' : '') +
               '<form method="POST" action="/admin/obligations/' + o.id + '/toggle" class="d-inline">' +
                 '<button class="btn btn-sm btn-outline-secondary">' + (o.active ? 'Pause' : 'Resume') + '</button></form>' +
             '</td></tr>';

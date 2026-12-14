@@ -1880,12 +1880,19 @@ router.get('/obligations', (req, res) => {
   const reservedById = {};
   reserved.items.forEach((i) => { reservedById[i.id] = i; });
 
-  const list = rows.map((o) => ({
-    ...o,
-    next: reservedById[o.id] || null,
-    balance: o.kind === 'liability' ? ob.liabilityBalance(db, o.id) : null,
-    paidCount: db.prepare('SELECT COUNT(*) c FROM recurring_payments WHERE obligation_id = ?').get(o.id).c
-  }));
+  // R42: for anything still owed, look for the payment in the bank feed. Until this was
+  // added the page could only say "overdue", while the debit had been sitting in
+  // bank_transactions since the day it cleared.
+  const list = rows.map((o) => {
+    const next = reservedById[o.id] || null;
+    return {
+      ...o,
+      next,
+      bankMatch: next ? ob.bankMatches(db, o, next.period)[0] || null : null,
+      balance: o.kind === 'liability' ? ob.liabilityBalance(db, o.id) : null,
+      paidCount: db.prepare('SELECT COUNT(*) c FROM recurring_payments WHERE obligation_id = ?').get(o.id).c
+    };
+  });
 
   const history = db.prepare(`SELECT p.*, o.name, o.kind FROM recurring_payments p
     JOIN recurring_obligations o ON o.id = p.obligation_id
@@ -3086,9 +3093,31 @@ router.post('/expenses', (req, res) => {
   res.redirect('/admin/expenses');
 });
 
+// R42: a bare DELETE did not stick. The importer rebuilds an auto-imported expense's id
+// from the bank transaction ('ccimport-' + txn.id) and re-inserts it on the next run, so a
+// row removed from the books came back the following morning -- learned on 2026-08-24 when
+// three deletions reappeared, and recorded in scripts/cron-bank-sync.js ever since.
+// expense_import_exclusions is the suppression list that script already consults; nothing
+// in the app could write to it, so the only way to make a deletion permanent was a
+// hand-written SQL statement. The table is created here as well as there so neither file
+// depends on the other having run first.
 router.post('/expenses/:id/delete', (req, res) => {
   const db = getDb();
-  db.prepare('DELETE FROM expenses WHERE id = ?').run(req.params.id);
+  const id = req.params.id;
+  db.exec(`CREATE TABLE IF NOT EXISTS expense_import_exclusions (
+    txn_id TEXT PRIMARY KEY,
+    reason TEXT NOT NULL,
+    added_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  const run = db.transaction(() => {
+    if (id.startsWith('ccimport-')) {
+      const txnId = id.slice('ccimport-'.length);
+      db.prepare('INSERT OR IGNORE INTO expense_import_exclusions (txn_id, reason) VALUES (?, ?)')
+        .run(txnId, 'Deleted from /admin/expenses on ' + new Date().toISOString().slice(0, 10));
+    }
+    db.prepare('DELETE FROM expenses WHERE id = ?').run(id);
+  });
+  run();
   res.redirect('/admin/expenses');
 });
 

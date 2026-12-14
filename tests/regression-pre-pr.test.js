@@ -335,6 +335,101 @@ console.log('\n=== REGRESSION: FIX-3 4hr duration caps rental_days to 1 ===');
   assert('MD-CHECKOUT: Sarah send-checkout-link appends rental_days', /rental_days=\$\{reqDays\}/.test(sarah));
 }
 
+
+// ===========================================================================
+console.log('\n=== R42: obligations vs the bank feed ===');
+// ===========================================================================
+// The reported bug: three December obligations showed "overdue" while every one of the
+// payments was already in bank_transactions. The second bug found fixing the first:
+// marking an expense-kind obligation paid wrote a SECOND expense beside the one the bank
+// importer had already created, which is how November 2026 came to be $160 overstated.
+{
+  const ob = require('../lib/obligations');
+
+  db.prepare(`INSERT OR REPLACE INTO recurring_obligations
+    (id,name,amount,kind,category,day_of_month,payment_method,start_month,active)
+    VALUES ('t-r42-rent',   'Test storage',  160, 'expense',   'storage', 10, 'venmo', '2026-01', 1)`).run();
+  db.prepare(`INSERT OR REPLACE INTO recurring_obligations
+    (id,name,amount,kind,category,day_of_month,payment_method,start_month,principal,active)
+    VALUES ('t-r42-loan',   'Test loan',     200, 'liability', NULL,       1, NULL,    '2026-01', 1000, 1)`).run();
+
+  db.prepare("INSERT OR REPLACE INTO bank_accounts (id,bank,name,type,mask) VALUES ('t-r42-acct','TestBank','Test Checking','checking','0000')").run();
+  const txn = (id, date, amount, desc, pending) =>
+    db.prepare('INSERT OR REPLACE INTO bank_transactions (id,account_id,posted_date,description,amount,pending) VALUES (?,?,?,?,?,?)')
+      .run(id, 't-r42-acct', date, desc, amount, pending || 0);
+
+  // Due 2026-03-10. One debit eight days early (inside the window), one a month out, one
+  // the right size but a CREDIT, one still pending.
+  txn('t-r42-hit',     '2026-03-02', -160, 'CASH APP*A LANDLORD', 0);
+  txn('t-r42-far',     '2026-01-15', -160, 'CASH APP*A LANDLORD', 0);
+  txn('t-r42-credit',  '2026-03-03',  160, 'REFUND FROM SOMEONE', 0);
+  txn('t-r42-pending', '2026-03-04', -160, 'CASH APP*A LANDLORD', 1);
+
+  const oRent = db.prepare("SELECT * FROM recurring_obligations WHERE id='t-r42-rent'").get();
+  const matches = ob.bankMatches(db, oRent, '2026-03');
+  const ids = matches.map((m) => m.id);
+  assert('R42: bankMatches finds the debit inside the window', ids.includes('t-r42-hit'), JSON.stringify(ids));
+  assert('R42: bankMatches ignores a debit a month away', !ids.includes('t-r42-far'), JSON.stringify(ids));
+  assert('R42: bankMatches ignores a credit of the same size', !ids.includes('t-r42-credit'), JSON.stringify(ids));
+  assert('R42: bankMatches ignores a pending debit', !ids.includes('t-r42-pending'), JSON.stringify(ids));
+  assert('R42: bankMatches returns the payee so a human can check it',
+    !!(matches[0] && /A LANDLORD/.test(matches[0].description)));
+  assert('R42: bankMatches never fires for a period nothing is owed on',
+    ob.bankMatches(db, oRent, '').length === 0);
+
+  // --- adoption: the importer got there first ------------------------------------
+  // Exactly the live shape: Cash App maps to 'labor', so the rent lands as a labor expense.
+  db.prepare(`INSERT OR REPLACE INTO expenses (id,date,category,vendor,description,amount,payment_method,notes)
+    VALUES ('ccimport-t-r42-hit','2026-03-02','labor','CASH APP','CASH APP*A LANDLORD',160,'fnbok','Auto-imported from TestBank')`).run();
+
+  const before = db.prepare("SELECT COUNT(*) c FROM expenses WHERE amount = 160 AND date = '2026-03-02'").get().c;
+  const res42 = ob.markPaid(db, 't-r42-rent', '2026-03', { paid_date: '2026-03-02', amount: 160 });
+  const after = db.prepare("SELECT COUNT(*) c FROM expenses WHERE amount = 160 AND date = '2026-03-02'").get().c;
+
+  assert('R42: marking paid does NOT write a second expense beside the imported one',
+    after === before, 'before ' + before + ', after ' + after);
+  assert('R42: the payment adopts the imported expense row',
+    res42.expenseId === 'ccimport-t-r42-hit' && res42.adopted === true, JSON.stringify(res42));
+  assert('R42: the adopted row is recategorised to the obligation category',
+    db.prepare("SELECT category FROM expenses WHERE id='ccimport-t-r42-hit'").get().category === 'storage');
+  assert('R42: the adopted row keeps what it was imported as, in its notes',
+    /imported as labor/.test(db.prepare("SELECT notes FROM expenses WHERE id='ccimport-t-r42-hit'").get().notes));
+  assert('R42: recurring_payments points at the adopted expense',
+    db.prepare("SELECT expense_id FROM recurring_payments WHERE obligation_id='t-r42-rent' AND period='2026-03'").get().expense_id === 'ccimport-t-r42-hit');
+
+  // --- no adoptable row: still exactly one expense, as before ---------------------
+  const beforeApr = db.prepare("SELECT COUNT(*) c FROM expenses WHERE vendor = 'Test storage'").get().c;
+  const resApr = ob.markPaid(db, 't-r42-rent', '2026-04', { paid_date: '2026-04-09', amount: 160 });
+  const afterApr = db.prepare("SELECT COUNT(*) c FROM expenses WHERE vendor = 'Test storage'").get().c;
+  assert('R42: with nothing to adopt it still writes exactly one expense',
+    afterApr === beforeApr + 1, 'before ' + beforeApr + ', after ' + afterApr);
+  assert('R42: that row is a fresh uuid, not an import',
+    resApr.expenseId.indexOf('ccimport-') !== 0 && resApr.adopted === false);
+
+  // --- an imported row already claimed is not adopted twice -----------------------
+  db.prepare("INSERT OR REPLACE INTO bank_transactions (id,account_id,posted_date,description,amount,pending) VALUES ('t-r42-may','t-r42-acct','2026-05-02','CASH APP*A LANDLORD',-160,0)").run();
+  const resMay = ob.markPaid(db, 't-r42-rent', '2026-05', { paid_date: '2026-05-02', amount: 160 });
+  assert('R42: an imported expense already claimed by another period is not adopted again',
+    resMay.expenseId !== 'ccimport-t-r42-hit', String(resMay.expenseId));
+
+  // --- a liability must still never book an expense -------------------------------
+  const beforeLoan = db.prepare('SELECT COUNT(*) c FROM expenses').get().c;
+  const resLoan = ob.markPaid(db, 't-r42-loan', '2026-03', { paid_date: '2026-03-01', amount: 200 });
+  assert('R42: a liability repayment still books no expense at all',
+    resLoan.expenseId === null && db.prepare('SELECT COUNT(*) c FROM expenses').get().c === beforeLoan);
+
+  // --- deleting an imported expense has to survive the next import -----------------
+  const adminSrc = require('fs').readFileSync(require('path').join(__dirname, '../routes/admin.js'), 'utf8');
+  assert('R42: the expense delete route records an import exclusion',
+    /expense_import_exclusions \(txn_id, reason\)/.test(adminSrc));
+  assert('R42: it strips the ccimport- prefix to get the bank transaction id',
+    /slice\('ccimport-'\.length\)/.test(adminSrc));
+  assert('R42: the delete and the exclusion are one transaction',
+    /const run = db\.transaction\(\(\) => \{[\s\S]{0,400}expense_import_exclusions[\s\S]{0,400}DELETE FROM expenses/.test(adminSrc));
+  assert('R42: the obligations page asks the bank feed for a match',
+    /ob\.bankMatches\(db, o, next\.period\)/.test(adminSrc));
+}
+
 // ===========================================================================
 console.log('\n=== RESULTS ===');
 // ===========================================================================
