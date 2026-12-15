@@ -5,6 +5,7 @@ const { getDb } = require('../db');
 const { v4: uuid } = require('uuid');
 const dayjs = require('dayjs');
 const { getSettings, generateBookingNumber, getPrice, getWetUpcharge, getBookedEquipmentIds, getDeliveryFee, getDistanceFee, resolveDeliveryFee, resolveTaxCity, calcPricing, availabilityWindow, overnightExtraHoldDate, getSaturdayOvernightSpillover, priceForBooking, addonPricedIds, addonRate, weekdaySpecialApplies, isFullDayOnlyDate, maxExtraDaysAvailable, freeExtraDayDiscount, surfaceSurcharge, isoOffset, isBlockedByWetDryRule, formatRentalPeriod, fmtTime12, rentalDays, lookupDiscount, isCompCode, discountAmountFor, redeemDiscount, isSundayRental, isUnsecuredVenue, SUNDAY_PARK_MESSAGE, formatPhoneUS, validateBookingDate } = require('../lib/helpers');
+const { taxDecision } = require('../lib/tax-decision');
 const { readAttribution, attribValues } = require('../middleware/attribution');
 const emailService = require('../services/email');
 const stripeService = require('../services/stripe');
@@ -722,6 +723,32 @@ router.post('/submit', bookingLimiter, async (req, res) => {
     // Same boundary-verified lookup as /review so the charged tax matches the quote (cached after review).
     const recalcTaxCity = await resolveTaxCity(data.delivery_zip, data.delivery_city, { address: data.delivery_address, state: 'OK' });
     const recalcPricing = calcPricing(settings, recalcSubtotal, recalcDeliveryFee, recalcTaxCity, taxExempt, recalcSurfaceFee, recalcDiscountAmount + recalcFreeExtraDay);
+    // R44: PERSIST THE JURISDICTION, not just the two numbers it produced.
+    // /review and this handler both resolve the real municipal boundary, but until now the
+    // answer was used to price the booking and then thrown away -- only tax_rate and
+    // tax_amount were stored. So every OkTAP return had to RE-DERIVE the city/county split
+    // from the free-typed delivery_city, which is the "legacy guess" that produced five
+    // amended returns and $276.43 of reclaimed overpayment in December 2026.
+    //
+    // Measured 2026-12-15: tax_basis had been written exactly ONCE across 80 bookings,
+    // because routes/admin.js is the only one of the four INSERT paths that ever called
+    // taxDecision(). This is the customer path -- it is where the rows come from.
+    //
+    // taxDecision() compares the resolved split against the rate ACTUALLY CHARGED and
+    // returns all-null (with a warning) if they disagree, so this can never record a
+    // jurisdiction that contradicts the money. It changes no price: recalcPricing above is
+    // untouched and still decides what the customer pays.
+    //
+    // Computed HERE, outside the write transaction below, for the same reason submitAttrib
+    // is: db.transaction() is synchronous and nothing inside it may await.
+    const submitTaxDec = taxDecision(recalcTaxCity, recalcPricing, taxExempt);
+    if (!submitTaxDec.tax_basis) {
+      console.warn('[TAX] No jurisdiction stored for "' + (data.delivery_city || '(none)') +
+        '" zip=' + (data.delivery_zip || '-') + ' - the OkTAP report will fall back to the typed city for this booking.');
+    } else if (submitTaxDec.tax_basis !== 'boundary') {
+      console.warn('[TAX] Jurisdiction for "' + (data.delivery_city || '(none)') + '" recorded as ' +
+        submitTaxDec.tax_basis + ', not boundary-verified. Review this booking.');
+    }
     let recalcTotal = Math.max(0, recalcPricing.total - recalcDiscountAmount - recalcFreeExtraDay);
     // Comp: delivery and the surface surcharge survive a subtotal discount, so zero the
     // whole thing and record the full comped value as the discount for the books.
@@ -835,9 +862,11 @@ router.post('/submit', bookingLimiter, async (req, res) => {
         damage_waiver_fee, total, deposit_amount, balance_due, payment_status, tax_exempt_claimed,
         source, attrib_gclid, attrib_fbclid, attrib_utm_source, attrib_utm_medium,
         attrib_utm_campaign, attrib_utm_term, attrib_utm_content,
-        attrib_landing_page, attrib_referrer, attrib_first_seen_at
+        attrib_landing_page, attrib_referrer, attrib_first_seen_at,
+        tax_basis, tax_county, tax_place, tax_state_rate, tax_county_rate, tax_city_rate, tax_resolved_at
       ) VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, 'OK', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?)`).run(
         bookingId, bookingNumber, customerId,
         data.event_date, submitEndDate, data.event_start_time, data.event_end_time,
         data.event_type, data.venue_type,
@@ -854,7 +883,10 @@ router.post('/submit', bookingLimiter, async (req, res) => {
         // Ad attribution, banked on the visitor's first touch. This is THE customer
         // path — if only one booking route ever records where a booking came from,
         // it has to be this one.
-        ...attribValues(submitAttrib)
+        ...attribValues(submitAttrib),
+        submitTaxDec.tax_basis, submitTaxDec.tax_county, submitTaxDec.tax_place,
+        submitTaxDec.tax_state_rate, submitTaxDec.tax_county_rate, submitTaxDec.tax_city_rate,
+        submitTaxDec.tax_resolved_at
       );
 
       // Burn the code's use now that a booking exists. Atomic, so two simultaneous
