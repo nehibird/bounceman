@@ -116,7 +116,7 @@ ${featured.length > 0 ? featured.map((item, idx) => `
             <img ${imgAttrs(item.image || '/assets/images/placeholder-bounce.svg', { sizes: '(min-width:992px) 360px, (min-width:768px) 50vw, 100vw', eager: idx < 2 })} class="card-img-top" alt="${item.name}" style="${(item.image_fit ? item.image_fit === 'contain' : (item.category === 'add_ons' || item.category === 'add-ons')) ? 'object-fit:contain;background:#f8f9fa;padding:20px' : ''}">
             <div class="card-body">
               <span class="badge-category mb-2">${item.category.replace(/[-_]/g, ' ')}</span>${(item.category === 'water_slides' || item.category === 'water-slides' || item.category === 'combo_units' || item.category === 'combo-units' || (item.price_wet !== null && item.price_wet !== undefined && item.price_wet !== '')) ? ' <span style="background:var(--bm-blue);color:white;font-weight:600;padding:3px 10px;border-radius:20px;font-size:11px"><svg class="bm-i me-1" aria-hidden="true"><use href="#i-tint"/></svg>Wet / Dry</span>' : ''}
-              <h5 class="card-title mt-2">${item.name}${item.quantity > 1 ? ' <span style="background:var(--bm-green);color:white;font-weight:600;padding:2px 8px;border-radius:20px;font-size:11px;vertical-align:middle">x' + item.quantity + ' Available</span>' : ''}</h5>
+              <h3 class="card-title mt-2 h5">${item.name}${item.quantity > 1 ? ' <span style="background:var(--bm-green);color:white;font-weight:600;padding:2px 8px;border-radius:20px;font-size:11px;vertical-align:middle">x' + item.quantity + ' Available</span>' : ''}</h3>
               <p class="text-muted small">${item.short_description || ''}</p>
               <div class="d-flex justify-content-between align-items-center mt-3">
                 <span class="price-tag">From $${parseFloat(item.full_day_only ? item.price_daily : (item.price_4hr || item.price_daily * 0.65)).toFixed(0)}</span>
@@ -130,7 +130,7 @@ ${featured.length > 0 ? featured.map((item, idx) => `
 `).join('') : `
       <div class="col-12 text-center py-5">
         <div style="font-size:80px;opacity:0.3">🎈</div>
-        <h4 class="text-muted">Equipment coming soon!</h4>
+        <h3 class="text-muted h4">Equipment coming soon!</h3>
         <p class="text-muted">We're getting our inventory ready. Check back soon!</p>
       </div>
 `}

@@ -656,7 +656,7 @@
     <div class="container">
       <div class="row">
         <div class="col-md-4 mb-4">
-          <h5><img src="/assets/images/navbar-wordmark.svg" alt="Bounce Man" style="height:30px"></h5>
+          <h3 class="h5"><img src="/assets/images/navbar-wordmark.svg" alt="Bounce Man" style="height:30px"></h3>
           <p style="opacity:0.7">Making your events unforgettable with safe, clean, and fun party equipment rentals in Tonkawa, OK and surrounding areas.</p>
           <%# Social icons are hidden inside the booking flow — they're the one link %>
           <%# on the page that sends someone away mid-checkout. %>
@@ -668,7 +668,7 @@
           <% } %>
         </div>
         <div class="col-md-2 mb-4">
-          <h5>Quick Links</h5>
+          <h3 class="h5">Quick Links</h3>
           <ul class="list-unstyled">
             <li class="mb-2"><a href="/equipment">Rentals</a></li>
             <li class="mb-2"><a href="/packages">Packages</a></li>
@@ -678,7 +678,7 @@
           </ul>
         </div>
         <div class="col-md-3 mb-4">
-          <h5><a href="/delivery" style="color:var(--bm-yellow);text-decoration:none">Service Areas</a></h5>
+          <h3 class="h5"><a href="/delivery" style="color:var(--bm-yellow);text-decoration:none">Service Areas</a></h3>
           <ul class="list-unstyled" style="opacity:0.7">
             <%# Each town links to its own city landing page (routes/public.js "City landing page routes"); /delivery (the old /service-areas 301s there) stays on the heading for the full list. %>
             <li class="mb-1"><a href="/bounce-house-rental-tonkawa-ok" style="color:inherit;text-decoration:none">Tonkawa (FREE)</a></li>
@@ -692,7 +692,7 @@
           </ul>
         </div>
         <div class="col-md-3 mb-4">
-          <h5>Contact Us</h5>
+          <h3 class="h5">Contact Us</h3>
           <ul class="list-unstyled" style="opacity:0.7">
             <% if (settings.company_phone) { %>
               <li class="mb-2"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-phone"/></svg><%= settings.company_phone %></li>

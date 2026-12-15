@@ -203,7 +203,7 @@ ${(function() {
 
         <!-- Specs Grid -->
         <div class="bg-white rounded-4 p-4 shadow-sm mb-4">
-          <h6 style="color:var(--bm-blue);font-weight:700;margin-bottom:16px"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-clipboard-list"/></svg>Specifications</h6>
+          <h2 class="h6" style="color:var(--bm-blue);font-weight:700;margin-bottom:16px"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-clipboard-list"/></svg>Specifications</h2>
           <div class="row g-3">
             ${item.dimensions ? `
             <div class="col-6">
@@ -238,7 +238,7 @@ ${(function() {
 
         <!-- Book This Item -->
         <div class="bg-white rounded-4 p-4 shadow-sm mb-4">
-          <h6 style="color:var(--bm-blue);font-weight:700;margin-bottom:16px"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-alt"/></svg>Book This Item</h6>
+          <h2 class="h6" style="color:var(--bm-blue);font-weight:700;margin-bottom:16px"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-alt"/></svg>Book This Item</h2>
           <p class="text-muted small mb-3">Select a duration above or tap below to start booking.</p>
           <a href="/booking?preselect=${item.id}" class="btn btn-book-now btn-lg w-100">
             <svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-check"/></svg>Book Now
@@ -291,7 +291,7 @@ ${(function() {
             <img ${imgAttrs(r.image || '/assets/images/placeholder-bounce.svg', { sizes: '(min-width:768px) 33vw, 100vw' })} class="card-img-top" alt="${r.name}">
             <div class="card-body">
               <span class="badge-category mb-2">${(r.category || '').replace(/[-_]/g, ' ')}</span>
-              <h5 class="card-title mt-2">${r.name}</h5>
+              <h3 class="card-title mt-2 h5">${r.name}</h3>
               <div class="d-flex justify-content-between align-items-center mt-3">
                 <span class="price-tag">From $${parseFloat(r.full_day_only ? r.price_daily : (r.price_4hr || r.price_daily * 0.65)).toFixed(0)}</span>
                 <a href="/equipment/${r.slug}" class="btn btn-sm btn-outline-primary rounded-pill">Details <svg class="bm-i ms-1" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
