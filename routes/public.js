@@ -4,6 +4,7 @@ const { getDb } = require('../db');
 const { formatRentalPeriod, formatPhoneUS, shouldSendDepositNudge, BM_NAP } = require('../lib/helpers');
 const { imgv, imgAttrs } = require('../lib/img-variants');
 const { bookingLinkPath } = require('../lib/booking-links');
+const { PUBLIC_PAGES } = require('../lib/public-pages');
 const fs = require('fs');
 const path = require('path');
 
@@ -1138,37 +1139,8 @@ router.get(INDOOR_PAGES.lockin.path, (req, res) => renderIndoorPage(res, 'lockin
 router.get('/sitemap.xml', (req, res) => {
   const baseUrl = 'https://bouncemanrentals.com';
 
-  const staticPages = [
-    { view: 'views/public/index.ejs', loc: '/', priority: '1.0', changefreq: 'weekly' },
-    { view: 'views/public/equipment.ejs', loc: '/equipment', priority: '0.9', changefreq: 'weekly' },
-    { view: 'views/public/packages.ejs', loc: '/packages', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/booking/step1-date.ejs', loc: '/booking', priority: '0.9', changefreq: 'weekly' },
-    { view: 'views/public/how-it-works.ejs', loc: '/how-it-works', priority: '0.7', changefreq: 'monthly' },
-    { view: 'views/public/about.ejs', loc: '/about', priority: '0.6', changefreq: 'monthly' },
-    { view: 'views/public/contact.ejs', loc: '/contact', priority: '0.7', changefreq: 'monthly' },
-    { view: 'views/public/faq.ejs', loc: '/faq', priority: '0.6', changefreq: 'monthly' },
-    { view: 'views/public/reviews.ejs', loc: '/reviews', priority: '0.5', changefreq: 'weekly' },
-    // Canonical URL only -- /service-areas 301s here, and a redirecting URL does not belong in a sitemap.
-    { view: 'views/public/delivery.ejs', loc: '/delivery', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/bounceintobiz.ejs', loc: '/bounceintobiz', priority: '0.5', changefreq: 'monthly' },
-    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-tonkawa-ok', priority: '0.9', changefreq: 'monthly' },
-    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-ponca-city-ok', priority: '0.9', changefreq: 'monthly' },
-    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-blackwell-ok', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-stillwater-ok', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/city-landing.ejs', loc: '/water-slide-rental-kay-county-ok', priority: '0.9', changefreq: 'monthly' },
-    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-newkirk-ok', priority: '0.9', changefreq: 'monthly' },
-    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-enid-ok', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-perry-ok', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/event-landing.ejs', loc: '/bounce-house-rental-birthday-party', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/event-landing.ejs', loc: '/church-event-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/event-landing.ejs', loc: '/school-field-day-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/event-landing.ejs', loc: '/graduation-party-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/event-landing.ejs', loc: '/wedding-soft-play-rental', priority: '0.8', changefreq: 'monthly' },
-    // Year-round indoor pages (INDOOR_PAGES). Listed from the same constants the routes use, so
-    // the sitemap URL and the page's canonical tag cannot drift apart.
-    { view: 'views/public/indoor-landing.ejs', loc: INDOOR_PAGES.indoor.path, priority: '0.8', changefreq: 'monthly' },
-    { view: 'views/public/indoor-landing.ejs', loc: INDOOR_PAGES.lockin.path, priority: '0.8', changefreq: 'monthly' }
-  ];
+  // R53: the page list is lib/public-pages.js now, shared with llms.txt below.
+  const staticPages = PUBLIC_PAGES;
 
   const db = getDb();
   const equipment = db.prepare("SELECT slug, updated_at FROM equipment WHERE status = 'available'").all();
@@ -1287,7 +1259,7 @@ Farther out is usually still possible; the website calculates the exact fee from
 - How do I book? ${baseUrl}/booking, or call or text (580) 308-9288.
 
 ## Pages
-${['/', '/equipment', '/packages', '/booking', '/how-it-works', '/faq', '/reviews', '/delivery', '/contact'].map(u => `- ${baseUrl}${u}`).join('\n')}
+${PUBLIC_PAGES.map(pg => `- ${baseUrl}${pg.loc}`).join('\n')}
 
 Last generated: ${new Date().toISOString().split('T')[0]}
 `;
