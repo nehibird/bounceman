@@ -72,7 +72,7 @@
               '<img src="' + (item.image || '/assets/images/placeholder-bounce.svg') + '" class="card-img-top" alt="' + item.name + '">' +
               '<div class="card-body">' +
                 '<span class="badge-category mb-2">' + (item.category || '').replace(/[-_]/g, ' ') + '</span>' +
-                '<h5 class="card-title mt-2">' + item.name + '</h5>' +
+                '<h3 class="card-title mt-2 h5">' + item.name + '</h3>' +
                 '<p class="text-muted small mb-2">' + (item.short_description || '') + '</p>' +
                 '<div class="small text-muted mb-2">' +
                   (item.dimensions ? '<svg class="bm-i me-1" aria-hidden="true"><use href="#i-ruler-combined"/></svg>' + item.dimensions + ' &bull; ' : '') +
@@ -84,13 +84,13 @@
           '</div>'; }).join('')}
         </div>
 
-        ${equipment.length === 0 ? '<div class="text-center py-5"><div style="font-size:80px;opacity:0.3"><svg class="bm-i" aria-hidden="true"><use href="#i-box-open"/></svg></div><h4 class="text-muted">No equipment available yet</h4><p class="text-muted">Check back soon!</p></div>' : ''}
+        ${equipment.length === 0 ? '<div class="text-center py-5"><div style="font-size:80px;opacity:0.3"><svg class="bm-i" aria-hidden="true"><use href="#i-box-open"/></svg></div><h3 class="text-muted h4">No equipment available yet</h3><p class="text-muted">Check back soon!</p></div>' : ''}
       </div>
 
       <!-- Selection Summary Sidebar -->
       <div class="col-lg-4">
         <div class="selection-summary sticky-summary" id="selectionSummary" style="position:sticky;top:100px;">
-          <h5 style="color:var(--bm-blue);font-weight:700;"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-shopping-cart"/></svg>Your Selection</h5>
+          <h3 class="h5" style="color:var(--bm-blue);font-weight:700;"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-shopping-cart"/></svg>Your Selection</h3>
           <hr>
           <div id="selectedList">
             <p class="text-muted text-center small" id="emptyMsg">No items selected yet</p>

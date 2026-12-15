@@ -149,7 +149,7 @@
 
           <!-- 1. Date -->
           <div class="date-card mb-4">
-            <h5 style="color:var(--bm-blue);font-weight:700;" class="mb-3"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-alt"/></svg>Event Date</h5>
+            <h2 style="color:var(--bm-blue);font-weight:700;" class="mb-3 h5"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-alt"/></svg>Event Date</h2>
             <div class="date-card-calendar"><div id="datePicker"></div></div>
             <!-- Keyboard / screen-reader path. Inline flatpickr days are tabindex=-1, so Tab never
                  reached the calendar and the funnel was a WCAG 2.1.1 dead end without a mouse.
@@ -164,7 +164,7 @@
 
           <!-- 2. Duration -->
           <div class="date-card mb-4" id="durationCard">
-            <h6 class="fw-bold mb-3"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-clock"/></svg>How Long Do You Need It?</h6>
+            <h3 class="fw-bold mb-3 h6"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-clock"/></svg>How Long Do You Need It?</h3>
             <div class="row g-3" role="group" aria-label="How long do you need it?">
               <div class="col-4">
                 <button type="button" class="btn btn-outline-primary w-100 text-center dur-btn" id="durHalfDay" aria-pressed="false">
@@ -207,7 +207,7 @@
 
           <!-- 2b. How many days? (multi-day only) -->
           <div class="date-card mb-4" id="daysCard" style="display:none;">
-            <h6 class="fw-bold mb-3"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-week"/></svg>How Many Days?</h6>
+            <h3 class="fw-bold mb-3 h6"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-week"/></svg>How Many Days?</h3>
             <p class="text-muted small mb-3">Keep it for the whole weekend or event — you'll see each unit's multi-day total on the next step.</p>
             <div class="day-stepper">
               <button type="button" class="day-step-btn" id="dayMinus" aria-label="Fewer days">&minus;</button>
@@ -219,7 +219,7 @@
 
           <!-- 3. Ready-by time (half-day only) -->
           <div class="date-card mb-4" id="timeCard" style="display:none;">
-            <h6 class="fw-bold mb-3"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-sun"/></svg>What time do you want to start?</h6>
+            <h3 class="fw-bold mb-3 h6"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-sun"/></svg>What time do you want to start?</h3>
             <p class="text-muted small mb-3">Pick when your 4 hours begin.</p>
             <select id="readyBySelect" class="readyby-select">
               <option value="">Select a time...</option>
@@ -261,9 +261,9 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content" style="border:none;border-radius:16px;overflow:hidden">
       <div class="modal-header" style="background:var(--bm-blue,#004E89);color:#fff;border:none;padding:18px 22px">
-        <h5 class="modal-title" id="sundayModalLabel" style="font-weight:700">
+        <h2 class="modal-title h5" id="sundayModalLabel" style="font-weight:700">
           <svg class="bm-i me-2" aria-hidden="true"><use href="#i-sun"/></svg>About Sunday rentals
-        </h5>
+        </h2>
       </div>
       <div class="modal-body" style="padding:22px">
 

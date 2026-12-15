@@ -28,7 +28,7 @@
             <img ${imgAttrs(item.image || '/assets/images/placeholder-bounce.svg', { sizes: '(min-width:992px) 360px, (min-width:768px) 50vw, 100vw', eager: idx < 2, high: idx === 0 })} class="card-img-top" alt="${item.name}" style="${(item.image_fit ? item.image_fit === 'contain' : (item.category === 'add_ons' || item.category === 'add-ons')) ? 'object-fit:contain;padding:20px;background:#f8f8f8' : ''}">
             <div class="card-body">
               <span class="badge-category mb-2">${(item.category || '').replace(/[-_]/g, ' ')}</span>${(item.category === 'water_slides' || item.category === 'water-slides' || item.category === 'combo_units' || item.category === 'combo-units' || (item.price_wet !== null && item.price_wet !== undefined && item.price_wet !== '')) ? ' <span style="background:#2563eb;color:white;font-weight:600;padding:3px 10px;border-radius:20px;font-size:11px"><svg class="bm-i me-1" aria-hidden="true"><use href="#i-tint"/></svg>Wet / Dry</span>' : ''}
-              <h5 class="card-title mt-2">${item.name}${item.quantity > 1 ? ' <span style="background:var(--bm-green);color:white;font-weight:600;padding:2px 8px;border-radius:20px;font-size:11px;vertical-align:middle">x' + item.quantity + ' Available</span>' : ''}</h5>
+              <h2 class="card-title mt-2 h5">${item.name}${item.quantity > 1 ? ' <span style="background:var(--bm-green);color:white;font-weight:600;padding:2px 8px;border-radius:20px;font-size:11px;vertical-align:middle">x' + item.quantity + ' Available</span>' : ''}</h2>
               <p class="text-muted small mb-2">${item.short_description || ''}</p>
               ${item.dimensions ? '<div class="small text-muted mb-3"><svg class="bm-i me-1" aria-hidden="true"><use href="#i-ruler-combined"/></svg>' + item.dimensions + '</div>' : ''}
               <div class="d-flex justify-content-between align-items-center">
@@ -43,7 +43,7 @@
       `).join('') : `
       <div class="col-12 text-center py-5">
         <div style="font-size:80px;opacity:0.3">🎪</div>
-        <h4 class="text-muted">No equipment available yet</h4>
+        <h2 class="text-muted h4">No equipment available yet</h2>
         <p class="text-muted">Check back soon — we're adding inventory!</p>
       </div>
       `}
@@ -55,7 +55,7 @@
         <div id="suggestCard" class="bg-white rounded-4 shadow-sm p-4 p-md-5 text-center" style="border:2px dashed #e6cbb0">
           <div id="suggestMain">
             <div style="font-size:44px">🔎</div>
-            <h4 style="color:var(--bm-blue);font-weight:700;margin-top:6px">Not finding what you're looking for?</h4>
+            <h2 class="h4" style="color:var(--bm-blue);font-weight:700;margin-top:6px">Not finding what you're looking for?</h2>
             <p class="text-muted" style="max-width:520px;margin:6px auto 18px">Tell us what you'd love to rent and we'll take your feedback into consideration as we grow our lineup.</p>
             <form id="suggestForm" class="row g-2 justify-content-center" style="max-width:560px;margin:0 auto">
               <div class="col-12">
@@ -71,7 +71,7 @@
           </div>
           <div id="suggestThanks" style="display:none">
             <div style="font-size:44px">🎉</div>
-            <h4 style="color:var(--bm-blue);font-weight:700">Thanks for the idea!</h4>
+            <h2 class="h4" style="color:var(--bm-blue);font-weight:700">Thanks for the idea!</h2>
             <p class="text-muted mb-0">We appreciate the feedback and will keep it in mind as we add inventory.</p>
           </div>
         </div>

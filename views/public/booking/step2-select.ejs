@@ -193,7 +193,7 @@
                     '<img src="' + (item.image || '/assets/images/placeholder-bounce.svg') + '" class="card-img-top" alt="' + item.name + '"' + ((item.image_fit ? item.image_fit === 'contain' : (item.category === 'add_ons' || item.category === 'add-ons')) ? ' style="object-fit:contain;padding:20px;background:#f8f8f8"' : '') + '>' +
                     '<div class="card-body">' +
                       '<span class="badge-category mb-2">' + (item.category || '').replace(/[-_]/g, ' ') + '</span>' +
-                      '<h5 class="card-title mt-2">' + item.name + '</h5>' +
+                      '<h3 class="card-title mt-2 h5">' + item.name + '</h3>' +
                       '<p class="text-muted small mb-2">' + (item.short_description || '') + '</p>' +
                       '<span class="price-tag">$' + parseFloat(itemPrice).toFixed(0) + '</span>' +
                       (rentalDays > 1 ? '<span class="price-days-note">for ' + rentalDays + ' days</span>' : '') +
@@ -209,7 +209,7 @@
                   '<img src="' + (item.image || '/assets/images/placeholder-bounce.svg') + '" class="card-img-top" alt="' + item.name + '" style="filter:grayscale(100%)' + ((item.image_fit ? item.image_fit === 'contain' : (item.category === 'add_ons' || item.category === 'add-ons')) ? ';object-fit:contain;padding:20px;background:#f8f8f8' : '') + '">' +
                   '<div class="card-body">' +
                     '<span class="badge-category mb-2">' + (item.category || '').replace(/[-_]/g, ' ') + '</span>' +
-                    '<h5 class="card-title mt-2">' + item.name + '</h5>' +
+                    '<h3 class="card-title mt-2 h5">' + item.name + '</h3>' +
                     '<p class="text-muted small mb-2">' + (item.short_description || '') + '</p>' +
                     '<span class="price-tag" style="opacity:0.5">$' + parseFloat(itemPrice).toFixed(0) + '</span>' +
                   '</div>' +
@@ -224,7 +224,7 @@
               '<img src="' + (item.image || '/assets/images/placeholder-bounce.svg') + '" class="card-img-top" alt="' + item.name + '"' + ((item.image_fit ? item.image_fit === 'contain' : (item.category === 'add_ons' || item.category === 'add-ons')) ? ' style="object-fit:contain;padding:20px;background:#f8f8f8"' : '') + '>' +
               '<div class="card-body">' +
                 '<span class="badge-category mb-2">' + (item.category || '').replace(/[-_]/g, ' ') + '</span>' +
-                '<h5 class="card-title mt-2">' + item.name + '</h5>' +
+                '<h3 class="card-title mt-2 h5">' + item.name + '</h3>' +
                 '<p class="text-muted small mb-2">' + (item.short_description || '') + '</p>' +
                 (item.dimensions ? '<div class="small text-muted mb-2"><svg class="bm-i me-1" aria-hidden="true"><use href="#i-ruler-combined"/></svg>' + item.dimensions + '</div>' : '') +
                 (item.specialApplies && item.regularPrice ? '<div style="margin-bottom:4px"><span style="background:#E8833A;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px">&#9728; FULL DAY, HALF-DAY PRICE</span></div><span style="text-decoration:line-through;color:#9aa0a6;font-size:18px;margin-right:6px">$' + parseFloat(item.regularPrice).toFixed(0) + '</span>' : '') +
@@ -246,7 +246,7 @@
 
         
         <!-- Add-Ons Section -->
-        ${(typeof addons !== 'undefined' && addons.length > 0) ? '<div class="mt-4"><h5 style="color:var(--bm-blue);font-weight:700" class="mb-3"><svg class="bm-i me-2" style="color:var(--bm-orange)" aria-hidden="true"><use href="#i-plus-circle"/></svg>Add Extras to Your Event</h5><div class="row g-3" id="addonGrid">' + addons.map(function(addon) {
+        ${(typeof addons !== 'undefined' && addons.length > 0) ? '<div class="mt-4"><h3 style="color:var(--bm-blue);font-weight:700" class="mb-3 h5"><svg class="bm-i me-2" style="color:var(--bm-orange)" aria-hidden="true"><use href="#i-plus-circle"/></svg>Add Extras to Your Event</h3><div class="row g-3" id="addonGrid">' + addons.map(function(addon) {
           var addonPrice = addon.computedPrice || (rentalDuration === '4hr' ? addon.price_4hr : addon.price_daily);
           // These cards sat OUTSIDE #equipmentGrid with no data-id/name/price, and the click handler
           // only listened on #equipmentGrid and bailed without data-id -- so cornhole/speaker/generator
@@ -256,7 +256,7 @@
           // filter pills hide every .equipment-item that does not match, which would hide the extras.
           var standalone = (addon.standalonePrice !== undefined && addon.standalonePrice !== null) ? addon.standalonePrice : addonPrice;
           var rate = (addon.addonPrice !== undefined && addon.addonPrice !== null) ? addon.addonPrice : '';
-          var inner = '<div class="check-overlay"><svg class="bm-i js-check" style="display:none" aria-hidden="true"><use href="#i-check"/></svg></div><div class="card-body d-flex align-items-center gap-3"><img src="' + (addon.image || '/assets/images/placeholder-bounce.svg') + '" style="width:60px;height:60px;object-fit:contain;border-radius:8px"><div style="flex:1"><h6 class="mb-1">' + addon.name + '</h6><p class="text-muted small mb-0">' + (addon.short_description || '') + '</p></div><span class="fw-bold" style="color:var(--bm-orange-text)">+\x24' + addonPrice + '</span></div>';
+          var inner = '<div class="check-overlay"><svg class="bm-i js-check" style="display:none" aria-hidden="true"><use href="#i-check"/></svg></div><div class="card-body d-flex align-items-center gap-3"><img src="' + (addon.image || '/assets/images/placeholder-bounce.svg') + '" style="width:60px;height:60px;object-fit:contain;border-radius:8px"><div style="flex:1"><h4 class="mb-1 h6">' + addon.name + '</h4><p class="text-muted small mb-0">' + (addon.short_description || '') + '</p></div><span class="fw-bold" style="color:var(--bm-orange-text)">+\x24' + addonPrice + '</span></div>';
           if (addon.booked) {
             return '<div class="col-md-6"><div class="equipment-card" style="padding:0;opacity:0.45;pointer-events:none">' + inner + '</div></div>';
           }
@@ -264,7 +264,7 @@
         }).join('') + '</div></div>' : ''}
 
 
-        ${equipment.length === 0 ? '<div class="text-center py-5"><div style="font-size:80px;opacity:0.3"><svg class="bm-i" aria-hidden="true"><use href="#i-box-open"/></svg></div><h4 class="text-muted">No equipment available yet</h4><p class="text-muted">Check back soon!</p></div>' : ''}
+        ${equipment.length === 0 ? '<div class="text-center py-5"><div style="font-size:80px;opacity:0.3"><svg class="bm-i" aria-hidden="true"><use href="#i-box-open"/></svg></div><h3 class="text-muted h4">No equipment available yet</h3><p class="text-muted">Check back soon!</p></div>' : ''}
       </div>
 
     </div>
@@ -277,7 +277,7 @@
       <div class="col-lg-6 mx-auto">
         <div class="selection-summary" id="selectionSummary" style="border-radius:16px;padding:24px;background:white;box-shadow:0 2px 12px rgba(0,0,0,0.08);">
           <div id="selectionScroll">
-            <h5 style="color:var(--bm-blue);font-weight:700;"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-shopping-cart"/></svg>Your Selection</h5>
+            <h3 class="h5" style="color:var(--bm-blue);font-weight:700;"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-shopping-cart"/></svg>Your Selection</h3>
             <hr>
             <div id="selectedList">
               <p class="text-muted text-center small" id="emptyMsg">No items selected yet</p>
