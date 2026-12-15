@@ -4,10 +4,35 @@
 <!-- Homepage LCP = the hero video's poster; without this the browser finds it only after parsing <video>. rel=preload is legal in <body>; the layout has no head slot. -->
 <link rel="preload" as="image" href="/assets/video/hero-poster-wide.733b5595.jpg" fetchpriority="high">
 <section class="hero-section">
-  <video class="hero-bg-video" autoplay muted loop playsinline preload="metadata" poster="/assets/video/hero-poster-wide.733b5595.jpg" aria-hidden="true">
-    <source src="/assets/video/hero-setup-wide.4cd27abd.webm" type="video/webm">
-    <source src="/assets/video/hero-setup-wide.55036451.mp4" type="video/mp4">
-  </video>
+  <!-- R50: THE PHONE USED TO DOWNLOAD 856 KB OF VIDEO IT NEVER SHOWED.
+       The CSS hid this element below 768px with display:none -- which does NOT stop a
+       <video autoplay> from fetching, and autoplay overrides preload="metadata". Measured
+       at 412px (the Moto G Power profile the bestbouncebiz lab test uses): 856 KB of
+       resourceType Media, 39% of the page, never rendered. The scorer's own log shows it
+       pulling hero-setup-wide.4cd27abd.webm in full on 14/Dec/2026:22:11:50.
+       <template> content is INERT -- no poster, no <source>, nothing fetched -- so the
+       bytes are not merely deferred on a phone, they are never requested. Desktop gets the
+       video injected below. The poster itself is a CSS background at every width now, so
+       the hero paints the same either way. -->
+  <template id="bm-hero-video">
+    <video class="hero-bg-video" autoplay muted loop playsinline preload="metadata" poster="/assets/video/hero-poster-wide.733b5595.jpg" aria-hidden="true">
+      <source src="/assets/video/hero-setup-wide.4cd27abd.webm" type="video/webm">
+      <source src="/assets/video/hero-setup-wide.55036451.mp4" type="video/mp4">
+    </video>
+  </template>
+  <script>
+  (function () {
+    var t = document.getElementById('bm-hero-video');
+    if (!t || !t.content || !window.matchMedia) return;
+    if (!window.matchMedia('(min-width: 768px)').matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var sec = document.querySelector('.hero-section');
+    if (!sec) return;
+    sec.insertBefore(t.content.cloneNode(true), sec.firstChild);
+    var v = sec.querySelector('.hero-bg-video');
+    if (v && v.play) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
+  })();
+  </script>
   <div class="hero-overlay"></div>
   <div class="container">
     <div class="row align-items-center">

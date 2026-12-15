@@ -292,9 +292,16 @@
       background: rgba(0,0,0,0.5); color: #fff; font-weight: 600; font-size: 12px;
       padding: 6px 12px; border-radius: 8px;
     }
+    /* R50: the poster is painted by CSS at EVERY width, not only on phones.
+       It used to be a mobile-only rule, so desktop waited for <video poster> to decode.
+       Now it is the hero's background everywhere and the video layers over it, which
+       also means the phone has a painted hero with ZERO video bytes. */
+    .hero-section { background-image: url('/assets/video/hero-poster-wide.733b5595.jpg'); background-size: cover; background-position: center; }
     @media (max-width: 767px) {
+      /* Belt and braces. The <video> is no longer even in the DOM below 768px (it is
+         injected from a <template> by the script in index.ejs), but if that script is
+         ever removed this rule still hides it rather than showing an unstyled player. */
       .hero-bg-video, .hero-video-badge { display: none; }
-      .hero-section { background-image: url('/assets/video/hero-poster-wide.733b5595.jpg'); background-size: cover; background-position: center; }
     }
     .hero-section::before {
       content: '';
@@ -788,7 +795,7 @@ document.getElementById("toast-container").addEventListener("click", function(e)
   <button class="bml-x" id="bml-x" type="button" aria-label="Close">&times;</button>
   <div id="bml-teaser">
     <div class="bml-art">
-      <img src="/assets/images/popup-art-v2.webp" width="680" height="1020" alt="Bounce houses, water slides and combos available from Bounce Man">
+      <img src="/assets/images/popup-art-v2.webp" width="680" height="1020" loading="lazy" decoding="async" alt="Bounce houses, water slides and combos available from Bounce Man">
       <div class="bml-artcopy">
         <div class="bml-burst">$10<span>OFF</span></div>
         <p class="bml-psub">Any bounce house, water slide or combo</p>
