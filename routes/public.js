@@ -4,6 +4,53 @@ const { getDb } = require('../db');
 const { formatRentalPeriod, formatPhoneUS, shouldSendDepositNudge, BM_NAP } = require('../lib/helpers');
 const { imgv, imgAttrs } = require('../lib/img-variants');
 const { bookingLinkPath } = require('../lib/booking-links');
+const fs = require('fs');
+const path = require('path');
+
+// ===== R46: a REAL per-page <lastmod> =================================================
+// This used to emit one `today` for all 43 sitemap URLs, so the sitemap claimed every page
+// on the site had changed that morning -- every morning, for months. A crawler then fetches
+// them, finds them byte-identical, and learns the sitemap lies. That is worse than sending
+// no date at all, and it is the textbook auto-generated-sitemap signal.
+//
+// The date source is the VIEW FILE'S MTIME, which `COPY . .` preserves into the image.
+// Verified 2026-12-15 on the VPS and inside the running container: about.ejs mtime
+// 2026-11-18 = its git commit date; faq.ejs 2026-12-01 = its commit date; index.ejs
+// 2026-12-15 = its commit date. So mtime is the commit date here, with no build-arg
+// plumbing and no git binary in the image (there is none -- alpine, and .git is not COPY'd).
+//
+// EACH PAGE'S DATE COMES FROM ITS OWN CONTENT SOURCE AND NOTHING ELSE: a static page's
+// own view file, a unit page's own equipment row. The shared layout and the shared
+// equipment-detail template are deliberately EXCLUDED, and that was measured, not assumed.
+// The first cut of this fix used max(view, layout). R52 had edited the layout that morning,
+// so all 43 URLs came back carrying that day's date -- byte-for-byte the failure being
+// fixed, just arriving by a different route. The same happened to the 17 unit pages via
+// equipment-detail.ejs, which R52 also touched, swamping real row dates from March.
+// A shared file that changes flattens every date onto itself and destroys the per-page
+// signal the sitemap exists to carry. Site chrome is not page content, so it is left out.
+// routes/public.js is excluded for the same reason plus a circular one: it contains this
+// builder, so editing the sitemap would bump every page's date.
+const APP_ROOT = path.join(__dirname, '..');
+
+function fileMs(rel) {
+  try { return fs.statSync(path.join(APP_ROOT, rel)).mtimeMs; } catch (e) { return 0; }
+}
+// Newest of the given files/dates as YYYY-MM-DD, or null when NOTHING resolves.
+// Returning null matters: a page whose date cannot be determined omits <lastmod> rather
+// than guessing, because an absent date is honest and a wrong one is the bug being fixed.
+function lastmodOf(rels, extraDates) {
+  let ms = 0;
+  for (const r of rels || []) { const t = fileMs(r); if (t > ms) ms = t; }
+  for (const d of extraDates || []) {
+    if (!d) continue;
+    const t = Date.parse(String(d).replace(' ', 'T') + (String(d).includes('T') ? '' : 'Z'));
+    if (!Number.isNaN(t) && t > ms) ms = t;
+  }
+  return ms ? new Date(ms).toISOString().split('T')[0] : null;
+}
+function lastmodTag(day) {
+  return day ? `\n    <lastmod>${day}</lastmod>` : '';
+}
 
 // Responsive equipment photos (400w/800w WebP, falls back to the original): exposed to every public
 // view as locals instead of editing server.js. See lib/img-variants.js.
@@ -1090,49 +1137,50 @@ router.get(INDOOR_PAGES.lockin.path, (req, res) => renderIndoorPage(res, 'lockin
 // ===== SITEMAP.XML =====
 router.get('/sitemap.xml', (req, res) => {
   const baseUrl = 'https://bouncemanrentals.com';
-  const today = new Date().toISOString().split('T')[0];
 
   const staticPages = [
-    { loc: '/', priority: '1.0', changefreq: 'weekly' },
-    { loc: '/equipment', priority: '0.9', changefreq: 'weekly' },
-    { loc: '/packages', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/booking', priority: '0.9', changefreq: 'weekly' },
-    { loc: '/how-it-works', priority: '0.7', changefreq: 'monthly' },
-    { loc: '/about', priority: '0.6', changefreq: 'monthly' },
-    { loc: '/contact', priority: '0.7', changefreq: 'monthly' },
-    { loc: '/faq', priority: '0.6', changefreq: 'monthly' },
-    { loc: '/reviews', priority: '0.5', changefreq: 'weekly' },
+    { view: 'views/public/index.ejs', loc: '/', priority: '1.0', changefreq: 'weekly' },
+    { view: 'views/public/equipment.ejs', loc: '/equipment', priority: '0.9', changefreq: 'weekly' },
+    { view: 'views/public/packages.ejs', loc: '/packages', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/booking/step1-date.ejs', loc: '/booking', priority: '0.9', changefreq: 'weekly' },
+    { view: 'views/public/how-it-works.ejs', loc: '/how-it-works', priority: '0.7', changefreq: 'monthly' },
+    { view: 'views/public/about.ejs', loc: '/about', priority: '0.6', changefreq: 'monthly' },
+    { view: 'views/public/contact.ejs', loc: '/contact', priority: '0.7', changefreq: 'monthly' },
+    { view: 'views/public/faq.ejs', loc: '/faq', priority: '0.6', changefreq: 'monthly' },
+    { view: 'views/public/reviews.ejs', loc: '/reviews', priority: '0.5', changefreq: 'weekly' },
     // Canonical URL only -- /service-areas 301s here, and a redirecting URL does not belong in a sitemap.
-    { loc: '/delivery', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/bounceintobiz', priority: '0.5', changefreq: 'monthly' },
-    { loc: '/bounce-house-rental-tonkawa-ok', priority: '0.9', changefreq: 'monthly' },
-    { loc: '/bounce-house-rental-ponca-city-ok', priority: '0.9', changefreq: 'monthly' },
-    { loc: '/bounce-house-rental-blackwell-ok', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/bounce-house-rental-stillwater-ok', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/water-slide-rental-kay-county-ok', priority: '0.9', changefreq: 'monthly' },
-    { loc: '/bounce-house-rental-newkirk-ok', priority: '0.9', changefreq: 'monthly' },
-    { loc: '/bounce-house-rental-enid-ok', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/bounce-house-rental-perry-ok', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/bounce-house-rental-birthday-party', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/church-event-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/school-field-day-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/graduation-party-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
-    { loc: '/wedding-soft-play-rental', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/delivery.ejs', loc: '/delivery', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/bounceintobiz.ejs', loc: '/bounceintobiz', priority: '0.5', changefreq: 'monthly' },
+    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-tonkawa-ok', priority: '0.9', changefreq: 'monthly' },
+    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-ponca-city-ok', priority: '0.9', changefreq: 'monthly' },
+    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-blackwell-ok', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-stillwater-ok', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/city-landing.ejs', loc: '/water-slide-rental-kay-county-ok', priority: '0.9', changefreq: 'monthly' },
+    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-newkirk-ok', priority: '0.9', changefreq: 'monthly' },
+    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-enid-ok', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/city-landing.ejs', loc: '/bounce-house-rental-perry-ok', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/event-landing.ejs', loc: '/bounce-house-rental-birthday-party', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/event-landing.ejs', loc: '/church-event-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/event-landing.ejs', loc: '/school-field-day-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/event-landing.ejs', loc: '/graduation-party-bounce-house-rental', priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/event-landing.ejs', loc: '/wedding-soft-play-rental', priority: '0.8', changefreq: 'monthly' },
     // Year-round indoor pages (INDOOR_PAGES). Listed from the same constants the routes use, so
     // the sitemap URL and the page's canonical tag cannot drift apart.
-    { loc: INDOOR_PAGES.indoor.path, priority: '0.8', changefreq: 'monthly' },
-    { loc: INDOOR_PAGES.lockin.path, priority: '0.8', changefreq: 'monthly' }
+    { view: 'views/public/indoor-landing.ejs', loc: INDOOR_PAGES.indoor.path, priority: '0.8', changefreq: 'monthly' },
+    { view: 'views/public/indoor-landing.ejs', loc: INDOOR_PAGES.lockin.path, priority: '0.8', changefreq: 'monthly' }
   ];
 
   const db = getDb();
-  const equipment = db.prepare("SELECT slug FROM equipment WHERE status = 'available'").all();
+  const equipment = db.prepare("SELECT slug, updated_at FROM equipment WHERE status = 'available'").all();
 
   let urlEntries = staticPages.map(p =>
-    `  <url>\n    <loc>${baseUrl}${p.loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${p.changefreq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>`
+    `  <url>\n    <loc>${baseUrl}${p.loc}</loc>${lastmodTag(lastmodOf([p.view]))}\n    <changefreq>${p.changefreq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>`
   ).join('\n');
 
+  // A unit page's content IS its row: name, price, photos, description, availability.
   equipment.forEach(e => {
-    urlEntries += `\n  <url>\n    <loc>${baseUrl}/equipment/${e.slug}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
+    const day = lastmodOf([], [e.updated_at]);
+    urlEntries += `\n  <url>\n    <loc>${baseUrl}/equipment/${e.slug}</loc>${lastmodTag(day)}\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
   });
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlEntries}\n</urlset>`;
