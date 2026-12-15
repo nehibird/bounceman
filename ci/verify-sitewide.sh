@@ -54,7 +54,8 @@ STREET='113 North Barrick Way'
 CITYZIP='Tonkawa, OK 74653'
 BNAME='Bounce Man Rentals'
 
-PAGES="/about /faq /packages /privacy /contact /reviews /delivery /booking"
+. "$(dirname "$0")/key-pages.sh" || { echo "BROKEN GATE: ci/key-pages.sh is missing"; exit 1; }
+PAGES="/about /faq /packages /privacy /contact /reviews /delivery /booking $BM_FORMER_KEY"
 
 # ---- the eight HTML pages the rubric names -----------------------------------
 for p in $PAGES; do

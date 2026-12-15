@@ -48,17 +48,18 @@ post() { curl -s --max-time 25 -X POST -H 'Content-Type: application/json' -d "$
            "http://127.0.0.1:$PORT/booking/check-date"; }
 has()  { grep -qF -- "$2" "$1"; }
 
-HOME_F="$WORK/home.html"; PQ_F="$WORK/pixel.html"; BC_F="$WORK/blue.html"
+. "$(dirname "$0")/key-pages.sh" || { echo "BROKEN GATE: ci/key-pages.sh is missing"; exit 1; }
+HOME_F="$WORK/home.html"; BH_F="$WORK/pixel.html"; BC_F="$WORK/blue.html"
 get /                                 "$HOME_F"
-get /equipment/pixel-quest            "$PQ_F"
-get /equipment/blue-crush-water-slide "$BC_F"
+get "$BM_KEY_BOUNCE"                  "$BH_F"
+get "$BM_KEY_SLIDE"                   "$BC_F"
 
 # A far-future Saturday and the Sunday after it, so the answers do not drift with the date.
 SAT=2027-06-12
 SUN=2027-06-13
 
 # ---- clause 1: SEE PRICES, in the first quarter of the document --------------
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   if [ ! -s "$f" ]; then bad "$p returned nothing"; continue; fi
   q=$(( $(wc -c < "$f") / 4 ))
@@ -78,7 +79,7 @@ done
 # SAY PLAINLY WHAT THIS MIGHT COST: if the rubric does credit an inline check on a key
 # page, the homepage may lose that clause. The two unit pages still carry it, and the
 # homepage still routes a renter to a date picker in one click. That is the trade he chose.
-for pair in "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+for pair in "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   if has "$f" 'id="date-check"' && has "$f" 'type="date"' && has "$f" '/booking/check-date'; then
     ok "$p carries a date input wired to /booking/check-date"
@@ -103,9 +104,9 @@ case "$R" in
 esac
 
 # the unit path: take the real id out of the page the way the widget does
-EQ=$(grep -oE 'preselect=[0-9a-f-]{36}' "$PQ_F" | head -1 | sed 's/preselect=//')
+EQ=$(grep -oE 'preselect=[0-9a-f-]{36}' "$BH_F" | head -1 | sed 's/preselect=//')
 if [ -z "$EQ" ]; then
-  bad "could not read a unit id out of /equipment/pixel-quest"
+  bad "could not read a unit id out of $BM_KEY_BOUNCE"
 else
   R=$(post "{\"date\":\"$SAT\",\"equipment_ids\":[\"$EQ\"],\"duration\":\"daily\"}")
   case "$R" in
@@ -132,7 +133,7 @@ case "$R" in
 esac
 
 # ---- clause 3: BOOK WITHOUT FRICTION ---------------------------------------
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   has "$f" 'href="tel:' && ok "$p offers click-to-call" || bad "$p has no tel: link"
   if grep -qiE '\$50 deposit|deposit of \$50|flat \$50' "$f"; then ok "$p states the \$50 deposit"
@@ -160,7 +161,7 @@ else
 fi
 
 # Nehemiah's standing rule: availability is never "wide open"
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   if grep -qi 'wide open' "$f"; then bad "$p says 'wide open' -- availability is phrased 'still some availability'"
   else ok "$p does not say 'wide open'"; fi

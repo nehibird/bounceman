@@ -44,11 +44,12 @@ if [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" != "true" ]
 fi
 
 fetch() { curl -s --max-time 25 "http://127.0.0.1:$PORT$1" -o "$2"; }
-HOME_F="$WORK/home.html"; PQ_F="$WORK/pixel.html"; BC_F="$WORK/blue.html"
+. "$(dirname "$0")/key-pages.sh" || { echo "BROKEN GATE: ci/key-pages.sh is missing"; exit 1; }
+HOME_F="$WORK/home.html"; BH_F="$WORK/pixel.html"; BC_F="$WORK/blue.html"
 FAQ_F="$WORK/faq.html"; ROB_F="$WORK/robots.txt"
 fetch /                                 "$HOME_F"
-fetch /equipment/pixel-quest            "$PQ_F"
-fetch /equipment/blue-crush-water-slide "$BC_F"
+fetch "$BM_KEY_BOUNCE"                  "$BH_F"
+fetch "$BM_KEY_SLIDE"                   "$BC_F"
 fetch /faq                              "$FAQ_F"
 fetch /robots.txt                       "$ROB_F"
 
@@ -92,7 +93,7 @@ ldbad()   { ldinfo "$1" | sed -E 's/.*BAD=([0-9]+).*/\1/'; }
 has() { grep -qF -- "$2" "$1"; }
 
 # --- every block on every scored page must parse -----------------------------
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F" "/faq:$FAQ_F"; do
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F" "/faq:$FAQ_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   n=$(ldbad "$f")
   if [ "$n" = "0" ]; then ok "$p: all JSON-LD blocks parse  [$(ldinfo "$f" | sed -E 's/ TYPES=.*//')]"
@@ -100,7 +101,7 @@ for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-wa
 done
 
 # --- FAQPage on all three key pages ------------------------------------------
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   t=$(ldtypes "$f")
   case ",$t," in *,FAQPage,*) ok "$p emits FAQPage" ;; *) bad "$p does NOT emit FAQPage (types: $t)" ;; esac
@@ -125,7 +126,7 @@ if [ -n "$EXPECT" ] && [ "$GOT" = "$EXPECT" ]; then ok "ItemList covers all $EXP
 else bad "ItemList has $GOT ListItem for $EXPECT available units"; fi
 
 # --- consistency: one NAP everywhere ----------------------------------------
-for f in "$HOME_F" "$PQ_F" "$BC_F"; do
+for f in "$HOME_F" "$BH_F" "$BC_F"; do
   n=$(basename "$f")
   has "$f" '"name": "Bounce Man Rentals"' || has "$f" '"name":"Bounce Man Rentals"' \
     && ok "$n: LocalBusiness name matches the ODOL-published name" \
@@ -155,7 +156,7 @@ for ua in GPTBot ClaudeBot Google-Extended PerplexityBot CCBot BestBounceBizBot;
 done
 
 # --- pages still render ------------------------------------------------------
-for p in / /equipment/pixel-quest /equipment/blue-crush-water-slide /faq; do
+for p in $BM_KEY_PAGES /faq; do
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "http://127.0.0.1:$PORT$p")
   [ "$code" = "200" ] && ok "$p -> 200" || bad "$p -> $code"
 done

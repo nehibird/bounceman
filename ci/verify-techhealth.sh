@@ -21,6 +21,7 @@
 # NO pipefail: grep -q plus pipefail turns a match into a failed pipeline (verify-trust).
 set -u
 
+. "$(dirname "$0")/key-pages.sh" || { echo "BROKEN GATE: ci/key-pages.sh is missing"; exit 1; }
 PORT=3286
 NAME=bm-tech-gate
 IMG=bounceman-web:candidate
@@ -53,7 +54,7 @@ code() { curl -s -o /dev/null -w '%{http_code}' --max-time 25 "http://127.0.0.1:
 canon() { grep -oE '<link rel="canonical" href="[^"]*"' "$1" | sed 's/.*href="//;s/"//'; }
 has()  { grep -qF -- "$2" "$1"; }
 
-KEYS="/ /equipment/pixel-quest /equipment/blue-crush-water-slide"
+KEYS="$BM_KEY_PAGES"
 i=0
 for p in $KEYS; do i=$((i+1)); get "$p" "$WORK/k$i.html"; done
 
@@ -88,12 +89,12 @@ for p in $KEYS; do
 done
 
 # ---- 2b. the duplicate-serving variants must still canonicalise to the clean form
-for v in "/equipment/pixel-quest/" "/Equipment/pixel-quest" "/?utm_source=gate"; do
+for v in "$BM_KEY_BOUNCE/" "$(echo "$BM_KEY_BOUNCE" | sed "s|/equipment/|/Equipment/|")" "/?utm_source=gate"; do
   get "$v" "$WORK/var.html"
   cu=$(canon "$WORK/var.html")
   case "$v" in
     "/?"*) want="$BASE/" ;;
-    *)     want="$BASE/equipment/pixel-quest" ;;
+    *)     want="$BASE$BM_KEY_BOUNCE" ;;
   esac
   [ "$cu" = "$want" ] && ok "variant $v canonicalises to $want" \
     || bad "variant $v declares canonical [$cu], expected [$want] -- duplicate content"
@@ -133,6 +134,26 @@ done
 get /sitemap.xml "$WORK/sitemap.xml"
 if has "$WORK/sitemap.xml" "<loc>$BASE/</loc>"; then ok "the sitemap lists the canonical homepage form"
 else bad "the sitemap does not list $BASE/ -- it disagrees with the canonical"; fi
+
+# ---- 5. THE GATED KEY PAGES ARE STILL THE ONES THE HOMEPAGE LINKS FIRST ------
+# bestbouncebiz scores "the bounce-house page and the water-slide page", and reads
+# whichever of each the HOME PAGE LINKS FIRST. On 2026-12-01 a homepage reorder moved
+# the scored bounce-house page from pixel-quest to castle-clash; five gates each
+# hardcoded pixel-quest and kept reporting green for two weeks while auditing a page
+# that had dropped into the 15% site-wide bucket. This is the assertion that would
+# have caught it -- it compares the homepage's first two distinct equipment links
+# against ci/key-pages.sh, so the next reorder fails a gate instead of moving the
+# goalposts silently.
+first2=$(grep -oE 'href="/equipment/[a-z0-9-]+"' "$WORK/k1.html" \
+         | sed 's|.*/equipment/||; s|"||' | awk '!seen[$0]++' | head -2 | sort | tr '\n' ' ')
+want2=$(printf '%s\n%s\n' "${BM_KEY_BOUNCE##*/}" "${BM_KEY_SLIDE##*/}" | sort | tr '\n' ' ')
+if [ -z "$first2" ]; then
+  bad "found no /equipment/ links on the homepage -- cannot verify the key pages (gate would pass vacuously)"
+elif [ "$first2" = "$want2" ]; then
+  ok "the homepage links the two gated key pages first ($first2)"
+else
+  bad "the homepage's first two equipment links are [$first2] but the gates target [$want2] -- THE SCORED KEY PAGE HAS MOVED; update ci/key-pages.sh"
+fi
 
 echo "TECHHEALTH_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1

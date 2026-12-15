@@ -50,18 +50,19 @@ fi
 
 # fetch once per page, to a file
 fetch() { curl -s --max-time 25 "http://127.0.0.1:$PORT$1" -o "$2"; }
+. "$(dirname "$0")/key-pages.sh" || { echo "BROKEN GATE: ci/key-pages.sh is missing"; exit 1; }
 HOME_F="$WORK/home.html"
-PQ_F="$WORK/pixel.html"
+BH_F="$WORK/pixel.html"
 BC_F="$WORK/blue.html"
 fetch /                                  "$HOME_F"
-fetch /equipment/pixel-quest             "$PQ_F"
-fetch /equipment/blue-crush-water-slide  "$BC_F"
+fetch "$BM_KEY_BOUNCE"                   "$BH_F"
+fetch "$BM_KEY_SLIDE"                    "$BC_F"
 has()  { grep -qF -- "$2" "$1"; }
 
-KEY_PAGES="/ /equipment/pixel-quest /equipment/blue-crush-water-slide"
+KEY_PAGES="$BM_KEY_PAGES"
 
 # --- the block reaches all three scored pages ---------------------------------
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   if [ ! -s "$f" ]; then bad "$p returned nothing"; continue; fi
   if has "$f" 'id="trust"'; then ok "trust block renders on $p"
@@ -98,7 +99,7 @@ for s in 'href="/terms"' 'href="/faq"' 'href="/reviews"'; do
 done
 
 # --- the negative assertions, the ones that protect someone ------------------
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   if grep -qi 'per occurrence' "$f"; then
     bad "$p says 'per occurrence' -- policy SC26042694 is \$1,000,000 AGGREGATE, not per occurrence"
@@ -113,7 +114,7 @@ else
 fi
 
 # --- the pages still render -----------------------------------------------
-for pair in "/:$HOME_F" "/equipment/pixel-quest:$PQ_F" "/equipment/blue-crush-water-slide:$BC_F"; do
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   p="${pair%%:*}"; f="${pair#*:}"
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 "http://127.0.0.1:$PORT$p")
   if [ "$code" = "200" ]; then ok "$p -> 200"; else bad "$p -> $code"; fi

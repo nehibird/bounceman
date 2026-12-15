@@ -27,11 +27,15 @@ const { test, expect } = require('@playwright/test');
 
 const PHONE = { width: 390, height: 844 };   // iPhone 14 / 15 logical viewport
 
-// The three pages BestBounceBizBot/2.2 actually requested, from
-// /var/log/nginx/access.log at 30/Nov/2026:08:56:46. They carry 85% of the score.
+// The three pages the scorer actually renders, from /var/log/nginx/access.log on the
+// VPS at 14/Dec/2026:22:11:50 UTC -- the speed/mobile lab test (UA "moto g power
+// (2022)", published crawler IP 64.176.206.70). They carry 85% of the score.
+// MUST MATCH ci/key-pages.sh. The scored bounce-house page follows the HOMEPAGE LINK
+// ORDER: it moved pixel-quest -> castle-clash on 2026-12-01 and no gate noticed for
+// two weeks. ci/verify-techhealth.sh now fails if the homepage order drifts from this.
 const KEY_PAGES = [
   ['/', 'homepage'],
-  ['/equipment/pixel-quest', 'pixel quest'],
+  ['/equipment/castle-clash', 'castle clash'],
   ['/equipment/blue-crush-water-slide', 'blue crush'],
 ];
 
