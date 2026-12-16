@@ -184,6 +184,18 @@ const PUBLIC_PAGES = [
   ['public-waterslide-detail', '/equipment/blue-crush-water-slide'],
   ['public-packages', '/packages'],
   ['public-booking', '/booking/select'],
+  // R62: /booking -- step ONE of the booking funnel -- was never in this list. The audit
+  // covered /booking/select and stopped there, so flatpickr's own disabled-day colour
+  // (rgba(57,57,57,0.1) = #ebebeb on the white card, 1.19:1 against a required 4.5:1) sat
+  // unseen on the first page a customer reaches. Lighthouse found it from outside; this
+  // gate reported 0. The gate was not wrong about what it measured -- it was not
+  // measuring this page.
+  //
+  // The proof selector is a DISABLED day on purpose, not the calendar container. flatpickr
+  // builds the grid from a CDN script after load, so proving only that the container exists
+  // would let the audit run against a calendar with no days in it and report a clean zero.
+  // The thing being audited has to be on screen before the audit means anything.
+  ['public-booking-date', '/booking', '.flatpickr-day.flatpickr-disabled'],
   ['public-about', '/about'],
   ['public-contact', '/contact'],
   ['public-faq', '/faq'],
@@ -282,6 +294,18 @@ for (const [name, url, renderProof] of PUBLIC_PAGES) {
     // G1 was written to prevent -- a page that aborted contributing zero findings and
     // reading as a pass.
     const proof = renderProof || 'footer, .main-footer';
+    // R62: wait for the proof rather than sampling 250ms after domcontentloaded. A widget
+    // built by a CDN script -- flatpickr's day grid on /booking -- is reliably absent at
+    // that instant, and a missing proof is reported as "it probably did not render", which
+    // would have been a flaky accusation against a page that renders fine. The assertion
+    // below is unchanged and still fails if the proof never arrives; this only stops the
+    // audit reading the page too early. Pages whose proof is already in the server-rendered
+    // HTML resolve immediately, so the other 23 entries behave exactly as before.
+    try {
+      await page.locator(proof).first().waitFor({ state: 'attached', timeout: 5000 });
+    } catch (e) {
+      // fall through -- the count assertion reports it with the proper message
+    }
     const seen = await page.locator(proof).count();
     expect(seen, `${url} did not render ${proof} -- it probably did not render`)
       .toBeGreaterThan(0);

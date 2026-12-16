@@ -256,7 +256,8 @@
           // filter pills hide every .equipment-item that does not match, which would hide the extras.
           var standalone = (addon.standalonePrice !== undefined && addon.standalonePrice !== null) ? addon.standalonePrice : addonPrice;
           var rate = (addon.addonPrice !== undefined && addon.addonPrice !== null) ? addon.addonPrice : '';
-          var inner = '<div class="check-overlay"><svg class="bm-i js-check" style="display:none" aria-hidden="true"><use href="#i-check"/></svg></div><div class="card-body d-flex align-items-center gap-3"><img src="' + (addon.image || '/assets/images/placeholder-bounce.svg') + '" style="width:60px;height:60px;object-fit:contain;border-radius:8px"><div style="flex:1"><h4 class="mb-1 h6">' + addon.name + '</h4><p class="text-muted small mb-0">' + (addon.short_description || '') + '</p></div><span class="fw-bold" style="color:var(--bm-orange-text)">+\x24' + addonPrice + '</span></div>';
+          var addonAlt = String(addon.name || 'Add-on').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+          var inner = '<div class="check-overlay"><svg class="bm-i js-check" style="display:none" aria-hidden="true"><use href="#i-check"/></svg></div><div class="card-body d-flex align-items-center gap-3"><img src="' + (addon.image || '/assets/images/placeholder-bounce.svg') + '" alt="' + addonAlt + '" style="width:60px;height:60px;object-fit:contain;border-radius:8px"><div style="flex:1"><h4 class="mb-1 h6">' + addon.name + '</h4><p class="text-muted small mb-0">' + (addon.short_description || '') + '</p></div><span class="fw-bold" style="color:var(--bm-orange-text)">+\x24' + addonPrice + '</span></div>';
           if (addon.booked) {
             return '<div class="col-md-6"><div class="equipment-card" style="padding:0;opacity:0.45;pointer-events:none">' + inner + '</div></div>';
           }

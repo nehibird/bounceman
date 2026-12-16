@@ -49,6 +49,18 @@
   .date-card-calendar .flatpickr-innerContainer, .date-card-calendar .flatpickr-rContainer,
   .date-card-calendar .flatpickr-days, .date-card-calendar .dayContainer { width: 100%; min-width: 0; max-width: none; }
   .date-card-calendar .flatpickr-day { max-width: none; flex-basis: 14.2857%; height: 44px; line-height: 44px; }
+  /* R62: flatpickr's own disabled colour is rgba(57,57,57,0.1) = #ebebeb on this white card,
+     which is 1.19:1 against a required 4.5:1 -- the dates you cannot book were effectively
+     invisible. #6b7280 measures 4.83:1 and still reads as unavailable next to an open day,
+     and the strike-through states it without depending on colour. */
+  .date-card-calendar .flatpickr-day.flatpickr-disabled,
+  .date-card-calendar .flatpickr-day.flatpickr-disabled:hover,
+  .date-card-calendar .flatpickr-day.prevMonthDay.flatpickr-disabled,
+  .date-card-calendar .flatpickr-day.nextMonthDay.flatpickr-disabled {
+    color: var(--bm-muted-soft);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
   /* Month/year header: the layout gives the month select + year input min-height:44px inside
      flatpickr's fixed 34px, line-height:1 header, so the descenders were cut off at the bottom.
      Grow the header to fit and centre its contents; arrows follow so they stay mid-header. */
