@@ -88,12 +88,41 @@ done
 [ -z "$undeclared" ] && ok "every 200 page linked from the homepage is declared" \
   || bad "linked from the homepage, serves 200, declared NOWHERE:$undeclared"
 
-# ---- 5. the indoor paths still match INDOOR_PAGES in routes/public.js ----------
-for ip in $(grep -oE "path: '/[a-z0-9-]+'" /opt/bounceman/routes/public.js | sed "s|path: '||;s|'||" | sort -u); do
+# ---- 5. the indoor paths still match INDOOR_PAGES ------------------------------
+# R58 moved INDOOR_PAGES out of routes/public.js into lib/landing/indoor/*.js. This check
+# used to grep routes/public.js, which after that move matched NOTHING -- the for loop ran
+# zero times and the check passed while asserting absolutely nothing. Caught during R58 by
+# counting the matches rather than trusting the exit code. A check that cannot fail is not
+# a check.
+INDOOR_SRC=$(ls /opt/bounceman/lib/landing/indoor/*.js 2>/dev/null)
+[ -n "$INDOOR_SRC" ] || bad "no indoor data modules found -- check 5 would assert nothing"
+INDOOR_PATHS=$(grep -hoE "path: '/[a-z0-9-]+'" $INDOOR_SRC | sed "s|path: '||;s|'||" | sort -u)
+[ -n "$INDOOR_PATHS" ] || bad "no indoor paths parsed out of the data modules -- check 5 is vacuous"
+for ip in $INDOOR_PATHS; do
   printf '%s\n' "${PAGES[@]}" | grep -qxF "$ip" \
     && ok "INDOOR_PAGES path $ip is declared" \
     || bad "INDOOR_PAGES path $ip is NOT in lib/public-pages.js -- the lists have drifted"
 done
+
+# ---- 6. every landing page declares a data source that exists (R58) -----------
+# The 15 landing pages keep their COPY in lib/landing/<family>/<page>.js, and the sitemap
+# dates each one from max(view, data). A landing page added without a `data` entry would
+# silently fall back to dating from the shared view -- stale the moment its copy changed,
+# which is the very gap R58 closed.
+node -e '
+var P = require("/opt/bounceman/lib/public-pages").PUBLIC_PAGES, fs = require("fs"), bad = 0;
+var LANDING = /(city|event|indoor)-landing/;
+P.forEach(function (p) {
+  var isLanding = LANDING.test(p.view || "");
+  if (isLanding && !p.data) { console.log("MISSING " + p.loc); bad++; return; }
+  if (!isLanding && p.data) { console.log("UNEXPECTED " + p.loc); bad++; return; }
+  if (p.data && !fs.existsSync("/opt/bounceman/" + p.data)) { console.log("ABSENT " + p.loc + " -> " + p.data); bad++; }
+});
+process.exit(bad === 0 ? 0 : 1);
+' > /tmp/pagelist-data.$$ 2>&1
+if [ $? -eq 0 ]; then ok "all 15 landing pages declare an existing data source"
+else bad "landing pages with a broken data source: $(tr '\n' ' ' < /tmp/pagelist-data.$$)"; fi
+rm -f /tmp/pagelist-data.$$
 
 echo "PAGELIST_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
