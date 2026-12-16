@@ -116,15 +116,26 @@ check('the count row is not back as a second surface',
       'Contracts to chase' not in dtext)
 check('the row is relabelled away from "Unsigned Contracts"', 'Unsigned Contracts' not in dtext)
 
+# These assertions are about the CONTRACTS alert, and they used to match on 'bm-alert'
+# and count every 'bm-alert-row' on the page -- which was fine only while contracts was
+# the dashboard's one alert. R61 added a second (the OkTAP jurisdiction review queue), so
+# the old form failed on sight for the no-contracts case and would have mis-counted rows
+# the moment a contract went unsigned. Each panel now carries data-alert="<name>" and this
+# gate reads only its own; a third alert must not be able to break it either.
+def alert_block(html, name):
+    m = re.search(r'<div class="bm-alert[^"]*" data-alert="' + name + r'"[\s\S]*?\n</div>', html)
+    return m.group(0) if m else ''
+
+contracts_alert = alert_block(dash, 'contracts')
 if live > 0:
-    check('an alert is raised at the top of the dashboard', 'bm-alert' in dash)
-    rows = dash.count('class="bm-alert-row"')
+    check('an alert is raised at the top of the dashboard', contracts_alert != '')
+    rows = contracts_alert.count('class="bm-alert-row"')
     check('the alert lists every actionable one', rows == live, '%d rows, expected %d' % (rows, live))
-    check('each row links to its booking', 'bm-alert-row" href="/admin/bookings/' in dash)
+    check('each row links to its booking', 'bm-alert-row" href="/admin/bookings/' in contracts_alert)
     check('the alert names the customer, not just a number',
-          re.search(r'bm-alert-who">[^<]+<', dash) is not None)
+          re.search(r'bm-alert-who">[^<]+<', contracts_alert) is not None)
 else:
-    check('no alert when nothing is actionable', 'bm-alert' not in dash)
+    check('no contracts alert when nothing is actionable', contracts_alert == '')
 
 if truth.get('one'):
     uns, _ = text('unsigned.html')
@@ -143,4 +154,9 @@ check('the outcome is reported back to the operator',
 
 print()
 print('CONTRACTS_FAILED=%d' % fails)
+# This gate printed its failure count and then exited 0 -- for however long it has been here.
+# gate-content-vps.sh counts the printed number, so a failure was still surfaced, but every
+# other caller gates on the exit code and would have read this gate as green while it was
+# saying FAIL out loud. Found during R61.
+sys.exit(1 if fails else 0)
 PY

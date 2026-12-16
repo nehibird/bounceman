@@ -1,5 +1,9 @@
 const express = require('express');
 const router = express.Router();
+// R61: the jurisdiction predicate shared with the dashboard panel, and the rate chart's
+// effective quarter as data rather than a hardcoded string in the worksheet footer.
+const { jurisdictionVerified } = require('../lib/tax-decision');
+const { RATE_CHART } = require('../lib/ok-tax-data');
 
 // An empty ride-along price means "this item has no add-on rate", not "it is free". Blank,
 // zero and anything unparseable all store NULL so priceForBooking falls back to full price.
@@ -357,9 +361,29 @@ router.get('/', async (req, res) => {
     safeToSpend
   };
 
+  // R61: the OkTAP worksheet already lists every booking whose jurisdiction was never
+  // boundary-verified, with the dollars attached -- but you have to go and look at it.
+  // Nothing told you to. This panel is the pointer, counted over the SAME filing month the
+  // worksheet defaults to (last month) and with the same predicate, so the two figures agree
+  // by construction; ci/verify-tax-review.sh asserts they still do.
+  const taxReviewMonth = nowCT().subtract(1, 'month').format('YYYY-MM');
+  const taxReviewRows = db.prepare(`
+    SELECT b.tax_basis, b.tax_state_rate, b.tax_amount, b.tax_exempt_claimed, c.tax_exempt_cert
+    FROM bookings b LEFT JOIN customers c ON c.id = b.customer_id
+    WHERE b.status NOT IN ('cancelled','declined')
+      AND strftime('%Y-%m', b.event_date) = ?
+  `).all(taxReviewMonth);
+  const taxReviewOpen = taxReviewRows.filter(r =>
+    !(r.tax_exempt_claimed || r.tax_exempt_cert) && !jurisdictionVerified(r));
+  const taxReview = {
+    month: taxReviewMonth,
+    count: taxReviewOpen.length,
+    tax: Math.round(taxReviewOpen.reduce((a, r) => a + (r.tax_amount || 0), 0) * 100) / 100
+  };
+
   res.render('admin/dashboard', {
     title: 'Dashboard - Bounce Man Admin',
-    user: req.user, settings, stats, upcoming, recentActivity, unsignedContracts,
+    user: req.user, settings, stats, upcoming, recentActivity, unsignedContracts, taxReview,
     page: 'dashboard',
     analytics: {
       totalRevenue, earnedRevenue, earnedNetOfTax, cashCollected, balanceOwed,
@@ -1862,7 +1886,13 @@ router.get('/reports', (req, res) => {
     title: 'Reports - Admin', user: req.user, settings,
     revenue: revenue.total, bookingCount: bookingCount.c, avgTicket: avgTicket.avg,
     topItems, revenueByMonth, statusBreakdown, period, page: 'reports',
-    taxByMonth, taxCollectedFuture, exemptions, okReturn, filingMonths
+    taxByMonth, taxCollectedFuture, exemptions, okReturn, filingMonths,
+    // R61: the worksheet used to hardcode "Jul-Sep 2026" in its footer. It now names the
+    // quarter the rate table actually carries, and says so loudly when that quarter ended
+    // before the period being filed -- filing December against a September chart is how a
+    // return goes wrong quietly.
+    rateChart: RATE_CHART,
+    rateChartStale: RATE_CHART.effectiveThrough < (filingMonth + '-01')
   });
 });
 

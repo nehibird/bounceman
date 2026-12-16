@@ -202,8 +202,16 @@
       <div class="text-muted small mt-1">
         Gross receipts exclude the tax itself. Delivery is in Line 1 and removed again on Schedule J
         (&ldquo;other legal exemptions&rdquo;, note: separately-stated delivery charge). Rates from the
-        OTC COPO chart effective Jul&ndash;Sep 2026.
-      </div>`}
+        OTC COPO chart effective ${esc(rateChart.label)}, reconciled ${esc(rateChart.reconciledOn)}.
+      </div>
+      ${rateChartStale ? `
+      <div class="alert alert-warning py-2 px-3 small mt-2 mb-0" role="alert">
+        <svg class="bm-i me-1" aria-hidden="true"><use href="#i-triangle-exclamation"/></svg>
+        <strong>This rate chart ended ${esc(rateChart.effectiveThrough)} &mdash; before the period you are
+        filing (${esc(okReturn.month)}).</strong> The OTC republishes the COPO chart every quarter and city
+        rates do move, so the splits below may be out of date for this return. Re-reconcile
+        <code style="color:inherit">lib/ok-tax-data.js</code> against the current chart before filing.
+      </div>` : ''}`}
     </div>
   </div>
 </div>

@@ -1,7 +1,7 @@
 <%- include('../layouts/admin', { body: `
 
 ${unsignedContracts.length ? `
-<div class="bm-alert bm-sec" role="alert">
+<div class="bm-alert bm-sec" data-alert="contracts" role="alert">
   <div class="bm-alert-head">
     <svg class="bm-i" aria-hidden="true"><use href="#i-file-signature"/></svg>
     <strong>${unsignedContracts.length === 1
@@ -19,7 +19,26 @@ ${unsignedContracts.length ? `
     </a>`).join('')}
   </div>
 </div>
+` : ''}
+
+${(taxReview && taxReview.count) ? `
+<div class="bm-alert bm-sec bm-alert-warn" data-alert="tax-review" role="alert">
+  <div class="bm-alert-head">
+    <svg class="bm-i" aria-hidden="true"><use href="#i-triangle-exclamation"/></svg>
+    <strong>${taxReview.count === 1
+      ? 'One booking in ' + esc(taxReview.month) + ' has an unverified tax jurisdiction'
+      : taxReview.count + ' bookings in ' + esc(taxReview.month) + ' have an unverified tax jurisdiction'}</strong>
+  </div>
+  <div class="bm-alert-rows">
+    <a class="bm-alert-row" href="/admin/reports?month=${esc(taxReview.month)}">
+      <span class="bm-alert-when">$${taxReview.tax.toFixed(2)} <em>tax charged</em></span>
+      <span class="bm-alert-who">Filed from the typed city name, not the delivery point</span>
+      <span class="bm-alert-no">Open worksheet</span>
+    </a>
+  </div>
+</div>
 <style>
+  .bm-alert-warn { border-color:var(--bm-fb-warn) !important; }
   .bm-alert { border:1px solid var(--bm-fb-bad); border-left-width:4px;
     background:var(--bm-n-0); border-radius:var(--bm-radius-md);
     box-shadow:var(--bm-shadow-1); overflow:hidden; }

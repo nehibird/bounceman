@@ -8,6 +8,7 @@ const smsService = require('../services/sms');
 const emailService = require('../services/email');
 const notificationsService = require('../services/notifications');
 const { stripeSessionIdFor } = require('../lib/helpers');
+const { taxDecision } = require('../lib/tax-decision');
 const { getSettings, generateBookingNumber, getPrice, getWetUpcharge, getBookedEquipmentIds, getDeliveryFee, resolveDeliveryFee, calcPricing, resolveTaxCity, peekTaxJurisdiction, taxBreakdown, fmtDate, normalizePhone, resolveDate, overnightExtraHoldDate, getSaturdayOvernightSpillover, priceForBooking, addonPricedIds, addonRate, weekdaySpecialApplies, isBlockedByWetDryRule, isoOffset, todayCT, validateBookingDate, dowOf, lookupDiscount, isCompCode, discountAmountFor, redeemDiscount, recordStripeSessionMarker } = require('../lib/helpers');
 
 // Sales tax is owed by the real municipal boundary of the delivery point, not the postal city
@@ -545,7 +546,24 @@ router.post('/create-and-send-link', async (req, res) => {
     // Money is charged here, so await the boundary-verified jurisdiction (4s deadline, 180-day
     // cache; unverified => null => the state+county floor). Same call booking.js makes.
     const tax_city = await resolveTaxCity(delivery_zip, delivery_city, { address: delivery_address, state: 'OK' });
-    const { taxRate: tax_rate, taxAmount: tax_amount, damageWaiverFee: damage_waiver_fee, total: rawTotal, depositAmount: deposit_amount_raw } = calcPricing(settings, subtotal, delivery_fee, tax_city);
+    const sarahPricing = calcPricing(settings, subtotal, delivery_fee, tax_city);
+    const { taxRate: tax_rate, taxAmount: tax_amount, damageWaiverFee: damage_waiver_fee, total: rawTotal, depositAmount: deposit_amount_raw } = sarahPricing;
+
+    // R61: record WHICH jurisdiction was charged, not just the rate. Sarah is the live phone
+    // agent and was one of the paths R44 left behind -- it resolved the boundary above, priced
+    // the booking with it, then threw the answer away, so every OkTAP return had to re-derive
+    // the split from the free-typed delivery_city. taxDecision() cross-checks the resolved
+    // split against the rate ACTUALLY charged and returns all-null if they disagree, so this
+    // can never record a jurisdiction that contradicts the money. It changes no price.
+    // Sarah has no tax-exempt path, hence `false`.
+    const sarahTaxDec = taxDecision(tax_city, sarahPricing, false);
+    if (!sarahTaxDec.tax_basis) {
+      console.warn('[TAX] No jurisdiction stored for "' + (delivery_city || '(none)') +
+        '" zip=' + (delivery_zip || '-') + ' - the OkTAP report will fall back to the typed city for this booking.');
+    } else if (sarahTaxDec.tax_basis !== 'boundary') {
+      console.warn('[TAX] Jurisdiction for "' + (delivery_city || '(none)') + '" recorded as ' +
+        sarahTaxDec.tax_basis + ', not boundary-verified. Review this booking.');
+    }
     let total = Math.round((rawTotal - discount_amount) * 100) / 100;
     // Comp: delivery survives a subtotal discount, so zero the whole thing and record
     // the full comped value as the discount for the books.
@@ -582,8 +600,10 @@ router.post('/create-and-send-link', async (req, res) => {
       event_type, venue_type, delivery_address, delivery_city, delivery_state, delivery_zip,
       surface_type, power_available,
       subtotal, delivery_fee, tax_amount, tax_rate, discount_amount,
-      damage_waiver_fee, total, deposit_amount, balance_due, payment_status, source
-    ) VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, 'residential', ?, ?, 'OK', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sarah')`).run(
+      damage_waiver_fee, total, deposit_amount, balance_due, payment_status,
+      tax_basis, tax_county, tax_place, tax_state_rate, tax_county_rate, tax_city_rate, tax_resolved_at,
+      source
+    ) VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, 'residential', ?, ?, 'OK', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sarah')`).run(
       bookingId, bookingNumber, customerId,
       eventDateISO, sarahEndDate, startTime, endTime,
       event_type || 'birthday_party',
@@ -591,7 +611,10 @@ router.post('/create-and-send-link', async (req, res) => {
       surface_type || 'grass',
       powerAvailable,
       subtotal, delivery_fee, tax_amount, tax_rate, discount_amount,
-      damage_waiver_fee, total, deposit_amount, Math.round((total - deposit_amount) * 100) / 100, 'unpaid'
+      damage_waiver_fee, total, deposit_amount, Math.round((total - deposit_amount) * 100) / 100, 'unpaid',
+      sarahTaxDec.tax_basis, sarahTaxDec.tax_county, sarahTaxDec.tax_place,
+      sarahTaxDec.tax_state_rate, sarahTaxDec.tax_county_rate, sarahTaxDec.tax_city_rate,
+      sarahTaxDec.tax_resolved_at
     );
 
     // Add line items
