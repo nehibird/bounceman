@@ -210,6 +210,11 @@ router.get('/equipment/:slug', (req, res) => {
     images,
     related,
     reviews,
+    // R68: the same DELIVERY_TOWNS / DELIVERY_CITY_PAGES the /delivery page and its map render
+    // from. Passed in rather than copied into lib/helpers.js so a town changing tier changes
+    // in exactly one place.
+    deliveryTowns: DELIVERY_TOWNS,
+    deliveryCityPages: DELIVERY_CITY_PAGES,
     page: 'equipment'
   });
 });

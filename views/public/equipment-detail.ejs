@@ -416,6 +416,10 @@ ${faqJsonLd(unitFaqQa(item))}
 <!-- R66: the same answers, now VISIBLE. The schema line above stays -- the page carries both
      halves, which is what Google's FAQPage guidance actually requires. -->
 ${faqSection(unitFaqQa(item), { heading: 'Renting the ' + item.name + ' \u2014 common questions' })}
+<!-- R68: delivery reach and occasions. Deliberately NOT a restatement of the FAQ above -- the
+     FAQ already covers space, capacity, ages, setup time and power. These two sections are the
+     local and intent layer this page had none of. -->
+${unitSpecProse(item, { towns: deliveryTowns, cityPages: deliveryCityPages })}
 <!-- Trust block (S1) -- rendered from lib/helpers.js trustStrip() -->
 ${trustedBy()}
 
