@@ -9,17 +9,39 @@
 # lines the app actually serves. Cloudflare injects ~130 more at the edge. Right assertion,
 # wrong artifact: every container-based gate on this project is blind to anything the CDN does.
 #
-# TWO COUNTERS, AND THE SPLIT IS THE WHOLE DESIGN.
-#   EDGE_FAILED       things the app and this pipeline CONTROL. Non-zero exits 1, like any gate.
-#   EDGE_CONFIG_WARN  things only the Cloudflare DASHBOARD controls. Printed loudly, exits 0.
-# A pipeline gate must fail only on what the pipeline can fix. Failing on the Cloudflare block
-# would be a permanent red light that no tick could ever clear -- step 5b requires 0 from every
-# verify-*.sh, so it would also block every unrelated backlog item behind it. R55 flips the
-# config half to failing once R47 (Nehemiah's dashboard change) is done.
+# TWO COUNTERS, AND BOTH NOW FAIL (R55, 2026-12-17).
+#   EDGE_FAILED       things the app and this pipeline CONTROL.
+#   EDGE_CONFIG_WARN  things only the Cloudflare DASHBOARD controls.
+# Until R47 the config half printed loudly and exited 0, because a pipeline gate must fail only
+# on what the pipeline can fix and the AI-crawler block was a permanent red light no tick could
+# clear -- step 5b requires 0 from every verify-*.sh, so it would have blocked every unrelated
+# backlog item behind it. R47 cleared it on 2026-12-17 (Bot Preference Sync off; 141 lines -> 11,
+# verified on both hostnames), so the warn half is now a REGRESSION DETECTOR and exits 1 like
+# everything else. A warning here no longer means "known, unfixable" -- it means someone turned
+# Bot Preference Sync back on and the three scored pages are being served a robots.txt the app
+# never wrote.
+#
+# WHY THE COUNTER SURVIVES INSTEAD OF COLLAPSING INTO EDGE_FAILED. R55's own text said "fold
+# EDGE_CONFIG_WARN into EDGE_FAILED". Taken literally -- warn() incrementing FAILED -- that makes
+# EDGE_CONFIG_WARN print 0 on every run, including against a deliberately dirty fixture, and
+# ci/verify-edge-selftest.sh asserts `DIRTY >= 3` by parsing exactly that line. The literal fix
+# would therefore have broken the one gate whose whole purpose is proving this half detects
+# anything. So both counters are kept and reported, and the EXIT is gated on both. The split
+# still carries real information: EDGE_FAILED says "fix the code", EDGE_CONFIG_WARN says "fix
+# the Cloudflare dashboard, there is no API route for it".
+#
+# EDGE_CONFIG_WARN COUNTS DISTINCT DEFECTS, NOT OUTPUT LINES. warn() counts; note() prints the
+# same way and counts nothing. This mattered the moment the counter started gating the exit:
+# the remediation prose under the AI-crawler finding was written with warn(), so ONE dashboard
+# setting reported 6 (and 9 once R55 lengthened the FIX text). The three real defects a dirty
+# edge robots.txt shows are the AI-crawler block, the Content-Signal directive and the duplicate
+# 'User-agent: *' group -- so the dirty fixture now reports exactly 3, and
+# verify-edge-selftest.sh's `DIRTY >= 3` is satisfied by defects rather than by verbosity.
 #
 # The warn half is NOT exempt from proof. ci/verify-edge-selftest.sh feeds it a clean and a
 # dirty robots.txt and asserts it counts 0 and >0 -- an unprovable warning is the same hole as
-# a check that cannot fail, just quieter.
+# a check that cannot fail, just quieter. It reads only the EDGE_CONFIG_WARN line and never the
+# exit code, which is why this change does not disturb it.
 #
 # NO pipefail: grep -q plus pipefail turns a match into a failed pipeline (verify-trust).
 set -u
@@ -31,6 +53,9 @@ WARN=0
 ok()   { printf 'ok    %s\n' "$1"; }
 bad()  { printf 'FAIL  %s\n' "$1"; FAILED=$((FAILED+1)); }
 warn() { printf 'WARN  CONFIG NOT CODE: %s\n' "$1"; WARN=$((WARN+1)); }
+# Prints like a warning, counts nothing. EDGE_CONFIG_WARN gates the exit as of R55, so it
+# must count DISTINCT DEFECTS -- remediation prose must not inflate it.
+note() { printf 'WARN  CONFIG NOT CODE: %s\n' "$1"; }
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 
@@ -96,9 +121,12 @@ for ua in GPTBot ClaudeBot Google-Extended CCBot anthropic-ai Claude-Web cohere-
 done
 if [ -n "$blocked" ]; then
   warn "robots.txt blocks AI crawlers at the edge:$blocked"
-  warn "  the app serves $APP_LINES lines; the edge serves $EDGE_LINES. Cloudflare is injecting the difference."
-  warn "  FIX IS NOT IN THIS REPO: Cloudflare dashboard -> zone bouncemanrentals.com -> AI Crawl Control."
-  warn "  There is no API for it (zones/<id>/ai_crawl_control/robots_txt -> 10404). Backlog R47."
+  note "  the app serves $APP_LINES lines; the edge serves $EDGE_LINES. Cloudflare is injecting the difference."
+  note "  FIX IS NOT IN THIS REPO: Cloudflare dashboard -> zone bouncemanrentals.com -> AI Crawl"
+  note "  Control -> Preferences -> turn OFF 'Enable Bot Preference Sync'. There is no API route"
+  note "  (zones/<id>/ai_crawl_control/robots_txt -> 10404 No route for that URI; /bot_management"
+  note "  on the same zone succeeds, so the token is not the problem). R47 cleared this on"
+  note "  2026-12-17 -- if it is back, the setting was re-enabled."
 else
   ok "robots.txt does not block any AI crawler at the edge"
 fi
@@ -116,4 +144,5 @@ fi
 
 echo "EDGE_CONFIG_WARN=$WARN"
 echo "EDGE_FAILED=$FAILED"
-[ "$FAILED" -eq 0 ] || exit 1
+# R55: both halves gate the exit. See the header for why the counters stay separate.
+[ "$FAILED" -eq 0 ] && [ "$WARN" -eq 0 ] || exit 1
