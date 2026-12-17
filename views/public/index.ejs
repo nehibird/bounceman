@@ -244,6 +244,12 @@ ${featured.length > 0 ? featured.map((item, idx) => `
   </div>
 </section>
 
+<!-- R66: the homepage FAQ, visible. Placed HERE rather than beside its JSON-LD under the
+     hero, for the same reason the trust block below was moved down on 2026-12-01: five
+     stacked Q&As immediately under the hero is a wall of text that pushes the rental grid
+     off the first screen. The schema stays where it was. -->
+${faqSection(homeFaqQa(), { heading: 'Bounce house rental questions, answered' })}
+
 <!-- Trust block (S1). MOVED DOWN 2026-12-01 on Nehemiah's call -- it read as a wall of
      policy numbers immediately under the hero. Every fact is unchanged and still on the
      page (and in llms.txt and the JSON-LD); only its position moved. -->

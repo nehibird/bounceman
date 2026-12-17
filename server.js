@@ -64,6 +64,9 @@ app.locals.dateCheck = require('./lib/helpers').dateCheck;
 // the rubric scores consistency of structured data, and three copies of a schema
 // builder is three chances for them to disagree.
 app.locals.faqJsonLd = require('./lib/helpers').faqJsonLd;
+// R66: the visible half of the same FAQ. Registered here or the template throws, exactly as
+// trustedBy() did. faqJsonLd alone emitted FAQPage schema with no matching on-page content.
+app.locals.faqSection = require('./lib/helpers').faqSection;
 app.locals.homeFaqQa = require('./lib/helpers').homeFaqQa;
 app.locals.unitFaqQa = require('./lib/helpers').unitFaqQa;
 app.locals.homeDiscoveryJsonLd = require('./lib/helpers').homeDiscoveryJsonLd;
