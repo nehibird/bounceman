@@ -169,7 +169,18 @@ ${featured.length > 0 ? featured.map((item, idx) => `
 <!-- Social Proof: Reviews -->
 <section style="background:#f8f9fa;padding:60px 0">
   <div class="container text-center">
-    <h2 style="color:var(--bm-blue);font-weight:800;font-family:'Poppins',sans-serif">What Parents Are Saying</h2>
+    <!-- R71: the aggregate belongs in the heading, where Brazos puts it. The count stays
+         in the line below rather than being moved, so both the average and the total
+         are stated. Both read from getReviewStats(), never typed. -->
+    <h2 style="color:var(--bm-blue);font-weight:800;font-family:'Poppins',sans-serif">What Parents Are Saying${(function () {
+      try {
+        var rs = getReviewStats();
+        return rs && rs.count
+          ? ' &mdash; ' + Number(rs.avg).toFixed(1) + ' average across ' + rs.count
+            + ' reviews'
+          : '';
+      } catch (e) { return ''; }
+    })()}</h2>
     <p class="text-muted mb-4">${(function () {
       // live count, from the helper the layout already uses
       try { var n = getReviewStats().count; return n > 0 ? n + ' real reviews from real families' : 'Real reviews from real families'; }
@@ -179,9 +190,10 @@ ${featured.length > 0 ? featured.map((item, idx) => `
       ${reviews.length > 0 ? reviews.slice(0, 3).map(r => `
       <div class="col-md-4">
         <div class="testimonial-card">
-          <div class="stars mb-2">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
+          <div class="stars mb-2" aria-hidden="true">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</div>
           <p>"${r.comment || 'Great experience!'}"</p>
           <strong>${r.customer_name || 'Happy Customer'}</strong>
+          <span class="text-muted small d-block mt-1">rated ${r.rating} out of 5</span>
           ${r.source === 'google' ? `<div style="margin-top:6px;font-size:12px;color:var(--bm-muted)"><svg class="bm-i" aria-hidden="true"><use href="#i-google"/></svg> Posted on Google</div>` : ''}
         </div>
       </div>

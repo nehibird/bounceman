@@ -69,6 +69,8 @@ app.locals.faqJsonLd = require('./lib/helpers').faqJsonLd;
 app.locals.faqSection = require('./lib/helpers').faqSection;
 // R68: delivery reach and occasions for a unit page. Registered here or the template throws.
 app.locals.unitSpecProse = require('./lib/helpers').unitSpecProse;
+// R71: business-wide reviews for unit pages, which have no unit-specific ones.
+app.locals.siteReviewSection = require('./lib/helpers').siteReviewSection;
 app.locals.homeFaqQa = require('./lib/helpers').homeFaqQa;
 app.locals.unitFaqQa = require('./lib/helpers').unitFaqQa;
 app.locals.homeDiscoveryJsonLd = require('./lib/helpers').homeDiscoveryJsonLd;

@@ -429,6 +429,11 @@ ${(function() {
 <!-- S3: the inline date check, asking about THIS unit so the answer is precise -->
 ${dateCheck({ equipmentId: item.id, label: "Is the " + item.name + " free on your date?" })}
 <!-- S2: per-unit FAQPage, figures built from this unit's own stored prices -->
+<!-- R71: all 49 approved reviews have booking_id = NULL, so the per-unit query above returns
+     0 for every unit and the "Customer Reviews" block has never rendered on any unit page.
+     Show the business-wide reviews instead, LABELLED as such. Not added to the Product
+     JSON-LD: business reviews as product ratings is structured-data misuse. -->
+${reviews.length === 0 ? siteReviewSection({ limit: 4 }) : ''}
 ${faqJsonLd(unitFaqQa(item))}
 <!-- R66: the same answers, now VISIBLE. The schema line above stays -- the page carries both
      halves, which is what Google's FAQPage guidance actually requires. -->
