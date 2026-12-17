@@ -610,7 +610,15 @@
   <!-- Top Bar -->
   <div class="top-bar d-none d-md-block">
     <div class="container d-flex justify-content-between">
-      <span><svg class="bm-i me-2" aria-hidden="true"><use href="#i-map-marker-alt"/></svg>Serving Tonkawa, Ponca City, Stillwater & surrounding areas</span>
+      <span>
+        <!-- R69: credentials before the service area. Every leading listing carries them in
+             the page header -- Brian's reads "Family owned, over 18 years - Licensed and
+             insured" on every page, and ours opened with a nav menu. The whole top bar is
+             already d-none d-md-block; the credentials carry d-none d-lg-inline on top of
+             that, because at 768-991px this flex row is tight once the phone and email sit
+             opposite it, and an overflowing row is worse than a credential appearing one
+             breakpoint later. The text is in the fetched HTML either way. -->
+        <span class="d-none d-lg-inline">Family owned in Tonkawa &middot; Registered &amp; insured &middot; </span><svg class="bm-i me-2" aria-hidden="true"><use href="#i-map-marker-alt"/></svg>Serving Tonkawa, Ponca City, Stillwater & surrounding areas</span>
       <div>
         <% if (settings.company_phone) { %>
           <a href="tel:<%= settings.company_phone %>" class="me-3"><svg class="bm-i me-1" aria-hidden="true"><use href="#i-phone"/></svg><%= settings.company_phone %></a>

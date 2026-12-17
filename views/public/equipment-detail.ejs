@@ -165,6 +165,23 @@ ${(function() {
       <div class="col-lg-5">
         <span class="badge-category mb-3 d-inline-block">${(item.category || '').replace(/[-_]/g, ' ')}</span>${(item.category === 'water_slides' || item.category === 'water-slides' || item.category === 'combo_units' || item.category === 'combo-units' || (item.price_wet !== null && item.price_wet !== undefined && item.price_wet !== '')) ? ' <span style="background:#2563eb;color:white;font-weight:600;padding:4px 12px;border-radius:20px;font-size:12px;display:inline-block;margin-bottom:12px"><svg class="bm-i me-1" aria-hidden="true"><use href="#i-tint"/></svg>Wet / Dry</span>' : ''}
         <h1 style="color:var(--bm-blue);font-size:32px;font-weight:700;margin-bottom:12px">${item.name}</h1>
+        <!-- R69: a real figure in the first 45 words. Brazos leads with "5.0 on Google -
+             279 reviews"; ours led with a nav menu. The count MUST come from
+             getReviewStats() and NOT the reviews array this route also passes -- that query
+             is per-unit and LIMIT 5, so it would render "5.0 from 5" and understate the
+             real 49. Stars are aria-hidden with the rating as text beside them, so a screen
+             reader hears "5.0 average from N reviews", not five star glyphs. -->
+        ${(function () {
+          var rs = getReviewStats();
+          if (!rs || !rs.count) return '';
+          return '<p style="font-size:15px;color:#44525f;margin:0 0 14px">'
+            + '<span aria-hidden="true" style="color:var(--bm-blue);letter-spacing:1px">'
+            + '&#9733;&#9733;&#9733;&#9733;&#9733;</span> '
+            + '<strong style="color:var(--bm-blue)">' + Number(rs.avg).toFixed(1)
+            + ' average</strong> from '
+            + rs.count + ' reviews &middot; Family owned in Tonkawa &middot; Registered'
+            + ' &amp; insured &middot; FREE delivery across Kay County</p>';
+        })()}
         <p class="text-muted" style="font-size:16px;line-height:1.6">${item.short_description || ''}</p>
 
         <style>.price-tier-card:hover{border-color:var(--bm-orange)!important;box-shadow:0 4px 15px rgba(255,107,53,0.2)}.price-tier-popular:hover{box-shadow:0 4px 15px rgba(0,78,137,0.3)}</style>

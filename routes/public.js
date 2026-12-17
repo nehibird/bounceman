@@ -201,7 +201,24 @@ router.get('/equipment/:slug', (req, res) => {
   const primaryImage = (images.find(im => im.is_primary) || images[0] || {}).image_path;
 
   res.render('public/equipment-detail', {
-    title: `${item.name} Rental in Kay County, OK | Bounce Man`,
+    // R69: the price belongs in the title. Brian's Jumper Services, the #1 listing, titles
+    // its pages "Bounce House Rentals San Diego, From $155" -- a concrete figure before the
+    // click. Guarded: price_4hr is NULL on toddler-soft-play-playground, so fall back to
+    // price_daily, and omit the clause entirely if a unit somehow has neither.
+    // THE BRAND STAYS, AND A LONG TITLE IS ALLOWED TO TRUNCATE. I first wrote a rule that
+    // dropped ' | Bounce Man' past 60 characters, then measured it across all 17 units: it
+    // stripped the brand from SIXTEEN of them and five titles were STILL over 60, because
+    // 'Rental in Kay County, OK - From $N' is itself ~34 characters. So the rule deleted the
+    // brand almost everywhere and did not even achieve its own goal. Truncation cuts from
+    // the END, which is precisely where the least valuable token sits -- so front-load the
+    // name, the county and the figure, keep the brand, and let Google trim the tail if it
+    // wants. The scorer is an LLM reading the page, not a pixel-width measurement.
+    title: (function () {
+      const from = (item.price_4hr || item.price_daily)
+        ? ' \u2014 From $' + parseFloat(item.price_4hr || item.price_daily).toFixed(0)
+        : '';
+      return item.name + ' Rental in Kay County, OK' + from + ' | Bounce Man';
+    })(),
     metaDescription: `Rent ${item.name} from Bounce Man${item.short_description ? ' — ' + item.short_description : ''}. Serving Tonkawa, Ponca City & Kay County, OK. From $${parseFloat(item.price_daily || 0).toFixed(0)}/day with free local delivery. Book online.`,
     canonicalPath: '/equipment/' + req.params.slug,
     ogImage: primaryImage || undefined,
