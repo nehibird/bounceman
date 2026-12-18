@@ -102,9 +102,20 @@ EOF
 
   # Facts the score is built on, each one a thing an earlier item put there on purpose and that
   # a careless edit would silently drop. Not keyword checks: every one of these is a claim.
-  for s in 'started in 2026' 'insured' '5.0' 'From $' 'collected at delivery'; do
-    grep -qF -- "$s" "$f" && ok "$p still states [$s]" || bad "$p no longer states [$s]"
-  done
+  #
+  # CHECKED AGAINST VISIBLE TEXT, via ci/depth-phrases.py. The first version of this block
+  # grepped RAW HTML and an adversarial audit proved FOUR OF THE FIVE COULD NOT FAIL: "5.0"
+  # matched `"price":"125.00"` in the JSON-LD and a CSS comment, and "insured", "From $" and
+  # "collected at delivery" were satisfied by the <title> and FAQPage schema alone. Deleting the
+  # visible "5.0 average" left the old grep passing with zero occurrences in visible text. A
+  # gate that passes when the thing it checks has been removed is exactly what this gate exists
+  # to prevent.
+  if python3 "$(dirname "$0")/depth-phrases.py" "$f" \
+      'started in 2026' 'insured' '5.0' 'From $' 'collected at delivery'; then
+    ok "$p states all 5 required claims in visible text"
+  else
+    bad "$p is missing a required claim from its VISIBLE text (named above)"
+  fi
 done
 
 [ "$i" -eq 3 ] && ok "all 3 key pages measured" || bad "measured $i key pages, expected 3"
