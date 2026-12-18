@@ -71,6 +71,9 @@ app.locals.faqSection = require('./lib/helpers').faqSection;
 app.locals.unitSpecProse = require('./lib/helpers').unitSpecProse;
 // R71: business-wide reviews for unit pages, which have no unit-specific ones.
 app.locals.siteReviewSection = require('./lib/helpers').siteReviewSection;
+// R72: the homepage price list and the age-band chooser, both read from the live fleet.
+app.locals.homePriceTable = require('./lib/helpers').homePriceTable;
+app.locals.homeChooser = require('./lib/helpers').homeChooser;
 app.locals.homeFaqQa = require('./lib/helpers').homeFaqQa;
 app.locals.unitFaqQa = require('./lib/helpers').unitFaqQa;
 app.locals.homeDiscoveryJsonLd = require('./lib/helpers').homeDiscoveryJsonLd;

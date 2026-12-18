@@ -230,6 +230,14 @@ ${featured.length > 0 ? featured.map((item, idx) => `
   </div>
 </section>
 
+<!-- R72: the full fleet with prices, and the age-band chooser. Both generated from the
+     live equipment table -- the same rows homeDiscoveryJsonLd() already emits as invisible
+     OfferCatalog JSON-LD. "Featured Rentals" above shows only 9 of the 17 available units, so
+     this is the first place the whole fleet and its prices appear on the page at all, and it
+     gives /packages its first inbound link from the homepage. -->
+${homePriceTable()}
+${homeChooser()}
+
 <!-- Service Areas -->
 <section class="py-5 fun-bg">
   <div class="shape-circle shape-1"></div>
