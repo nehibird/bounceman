@@ -426,5 +426,174 @@ else
   bad "$R92BAD clearance or band-coverage problem(s) (each named above)"
 fi
 
+# --- R93: no page may claim a period is busy that the bookings contradict ----------
+# "May and June graduation weekends book early" appeared on every equipment page, and
+# "Graduation weekends in May and June are our busiest dates" on the graduation landing page.
+# Measured 2026-12-30 across 73 non-cancelled bookings: ZERO mention graduation in any field,
+# and May and June hold 8 between them (11.0%) -- the two thinnest months with any volume at
+# all, against August's 22. The claim was not unbacked, it was BACKWARDS: it told customers to
+# book early for the quietest part of the season.
+#
+# This asserts the claim against the DATA, not a banned phrase. A phrase ban is defeated by a
+# reword, and a reword is exactly what a well-meaning edit produces. Ranges are judged on the
+# range total and point claims on the months they name, which is why "peak season (May through
+# September)" stands at 10.8 bookings/month while "May and June are our busiest" fails at 4.0.
+cat > "$WORK/r93probe.py" <<'R93_PROBE_PY'
+"""R93: no page may claim a period is busy that the bookings table says is quiet.
+
+Asserts the CLAIM AGAINST THE DATA rather than banning a phrase. A phrase ban is defeated by a
+reword -- and the reword is exactly what a well-meaning edit produces. This instead finds every
+sentence on every public page that pairs a named period with a scarcity word, works out which
+months that period covers, and compares that period's bookings-per-month against the mean
+across the months the business actually operates in.
+
+  "peak season (May through September)"   -> 54 bookings / 5 months = 10.8  PASSES (mean 9.1)
+  "May and June are our busiest dates"    ->  8 bookings / 2 months =  4.0  FAILS
+  "spring and summer"                     -> 44 / 6 months          =  7.3  FAILS
+  "summer"                                -> 40 / 3 months          = 13.3  PASSES
+
+A RANGE is judged on the range's total, a point claim on the months it names: that is the whole
+discrimination, and it is why "May through September" can stand while "May and June are our
+busiest" cannot. Month names are matched CASE-SENSITIVELY so the modal verb "may" is not read
+as the month.
+"""
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+
+PORT = sys.argv[1]
+CONTAINER = os.environ.get("BM_GATE_NAME") or "bounceman-web-1"
+
+MONTHS = ["January", "February", "March", "April", "May", "June",
+          "July", "August", "September", "October", "November", "December"]
+SEASONS = {"spring": [3, 4, 5], "summer": [6, 7, 8], "fall": [9, 10, 11],
+           "autumn": [9, 10, 11], "winter": [12, 1, 2]}
+SCARCITY = re.compile(
+    r"busiest|busy season|peak season|book(?:s|ed)?\s+(?:early|fast|out)|"
+    r"fill(?:s|ing)?\s+up|fills\s+fast|sell(?:s)?\s+out|in\s+high\s+demand",
+    re.I)
+
+NODE = (
+    'const db=require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db",{readonly:true});'
+    'const r=db.prepare("SELECT event_date, status FROM bookings").all();'
+    'const e=db.prepare("SELECT slug, status FROM equipment").all();'
+    'const p=require("/app/lib/public-pages.js");'
+    'console.log(JSON.stringify({bookings:r, equipment:e,'
+    ' pages:(p.PUBLIC_PAGES||[]).map(function(x){return x.loc})}))'
+)
+raw = subprocess.run(["docker", "exec", CONTAINER, "node", "-e", NODE],
+                     capture_output=True, text=True).stdout.strip()
+try:
+    data = json.loads(raw)
+except Exception as exc:
+    print("  R93 BROKEN PROBE: could not read bookings or the page list (%s)" % exc)
+    print("R93_BAD=1 R93_PAGES=0")
+    sys.exit(0)
+
+by_month = {}
+for b in data["bookings"]:
+    if str(b.get("status") or "").lower() == "cancelled":
+        continue
+    m = re.match(r"^(\d{4})-(\d{2})-", str(b.get("event_date") or ""))
+    if m:
+        k = int(m.group(2))
+        by_month[k] = by_month.get(k, 0) + 1
+
+# PUBLIC_PAGES DOES NOT LIST THE EQUIPMENT DETAIL PAGES, and the first version of this probe
+# therefore could not see unitSpecProse() -- the very function the audited claim lives in. The
+# mutation run proved it: restoring "May and June graduation weekends book early" to every
+# equipment page produced ZERO findings, because the probe never fetched one. A gate that
+# cannot see the surface a claim is on is not a gate for that claim.
+pages = [p for p in data["pages"] if p]
+pages += ["/equipment/" + e["slug"] for e in data.get("equipment", [])
+          if e.get("status") == "available"]
+bad = 0
+problems = []
+
+if not by_month or len(pages) < 10:
+    bad += 1
+    problems.append("read %d booked months and %d pages -- a seasonality audit over nothing is "
+                    "not an audit" % (len(by_month), len(pages)))
+    print("  R93 " + problems[-1])
+    print("R93_BAD=%d R93_PAGES=%d" % (bad, len(pages)))
+    sys.exit(0)
+
+# The baseline is the mean across the months the business actually operates in, not across all
+# twelve: judging an 8-month season against a 12-month mean would pass almost anything.
+mean = sum(by_month.values()) / float(len(by_month))
+
+
+def months_named(sentence):
+    """The set of month numbers a sentence names, ranges expanded."""
+    found = set()
+    idx = [(m.start(), MONTHS.index(m.group(1)) + 1)
+           for m in re.finditer(r"\b(" + "|".join(MONTHS) + r")\b", sentence)]
+    for pos, num in idx:
+        found.add(num)
+    # "A through B" / "A to B" / "A-B"
+    for m in re.finditer(r"\b(" + "|".join(MONTHS) + r")\b\s*(?:through|to|\-|\u2013)\s*\b("
+                         + "|".join(MONTHS) + r")\b", sentence):
+        a, b = MONTHS.index(m.group(1)) + 1, MONTHS.index(m.group(2)) + 1
+        k = a
+        while True:
+            found.add(k)
+            if k == b:
+                break
+            k = 1 if k == 12 else k + 1
+    for name, ms in SEASONS.items():
+        if re.search(r"\b" + name + r"\b", sentence, re.I):
+            found.update(ms)
+    return found
+
+
+for loc in pages:
+    page = subprocess.run(["curl", "-s", "-m", "25", "http://127.0.0.1:%s%s" % (PORT, loc)],
+                          capture_output=True, text=True).stdout
+    body = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", page, flags=re.S | re.I)
+    # INSERT SENTENCE BOUNDARIES AT BLOCK TAGS BEFORE STRIPPING. Without this, a heading, the
+    # list under it and the paragraph after it merge into one "sentence", so a scarcity word in
+    # the heading is tested against months three paragraphs away -- which is how the first run
+    # quoted "Great for Stillwater's Busy Event Season OSU campus and Greek chapter events..."
+    # as if it were a sentence. The verdict happened to be right and the quote was nonsense;
+    # next time it would be a false positive. Same class of bug as the /delivery "freeout".
+    body = re.sub(r"</?(p|div|li|ul|ol|h[1-6]|section|br|tr|td)\b[^>]*>", ". ", body, flags=re.I)
+    text = html.unescape(re.sub(r"<[^>]+>", " ", body))
+    text = re.sub(r"\s*\.(?:\s*\.)+", ". ", text)
+    text = re.sub(r"\s+", " ", text)
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if not SCARCITY.search(sentence):
+            continue
+        ms = months_named(sentence)
+        if not ms:
+            continue  # a scarcity claim naming no period -- nothing to check it against
+        total = sum(by_month.get(k, 0) for k in ms)
+        per = total / float(len(ms))
+        if per < mean:
+            bad += 1
+            problems.append('%s claims a busy period the bookings contradict: %.1f bookings per '
+                            'month across the months it names, against a %.1f mean -- "%s"'
+                            % (loc, per, mean, sentence.strip()[:150]))
+
+for p in problems:
+    print("  R93 " + p)
+print("R93_BAD=%d R93_PAGES=%d" % (bad, len(pages)))
+R93_PROBE_PY
+R93OUT=$(BM_GATE_NAME="$NAME" python3 "$WORK/r93probe.py" "$PORT")
+printf '%s\n' "$R93OUT" | grep '  R93 ' || true
+R93BAD=$(printf '%s\n' "$R93OUT" | sed -n 's/.*R93_BAD=\([0-9]*\).*/\1/p')
+R93P=$(printf '%s\n' "$R93OUT" | sed -n 's/.*R93_PAGES=\([0-9]*\).*/\1/p')
+if [ -z "$R93BAD" ]; then
+  bad "the seasonality probe produced no verdict -- treat as broken, not as a pass"
+elif [ "${R93P:-0}" -lt 30 ]; then
+  bad "the seasonality probe swept ${R93P:-0} pages -- expected the 29 public pages PLUS every available equipment page. The first version omitted the equipment pages and so could not see the very claim this item is about."
+elif [ "$R93BAD" = "0" ]; then
+  ok "no busy-period claim across $R93P public pages is contradicted by the bookings table"
+else
+  bad "$R93BAD busy-period claim(s) the bookings contradict (each named above)"
+fi
+
 echo "TRUST_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
