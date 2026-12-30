@@ -285,5 +285,146 @@ else
   bad "$R91BAD age-band claim problem(s) on the homepage (each named above)"
 fi
 
+# --- R92: clearance arithmetic must respect inches; no unit may fall out of every band ---
+# The space answer read /(\d+(?:\.\d+)?)\s*(?:ft|')/gi, which matches the feet and walks past
+# the inches. Measured 2026-12-30: TWO available units carry inches -- the-gauntlet
+# "38'L x 10'2\"W x 13'6\"H" and mini-castle-bounce-slide "15'4\"L x 11'W x 7'7\"H" -- so the
+# page told a customer to allow 9 feet of overhead for a unit 7 ft 7 in tall and 15 for one
+# 13 ft 6 in tall. The error ran in the ONE DIRECTION THAT MATTERS: clearance advice that is
+# short is the kind a branch finds. (The backlog item named one of the two; measuring found both.)
+#
+# Both halves are recomputed from each unit's own stored dimensions, so the assertion cannot go
+# stale when a row is corrected. Hardcoding "the-gauntlet needs 16 feet" would pass forever.
+cat > "$WORK/r92probe.py" <<'R92_PROBE_PY'
+"""R92: the clearance arithmetic must respect inches, and no unit may fall out of every band.
+
+Both halves are checked against the DATABASE, not against hardcoded numbers: the probe parses
+each unit's own `dimensions` string with its own feet-and-inches reader and recomputes what the
+page ought to say. Hardcoding "the-gauntlet needs 16 feet overhead" would pass forever after
+someone corrects that row.
+"""
+import html
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+
+PORT = sys.argv[1]
+CONTAINER = os.environ.get("BM_GATE_NAME") or "bounceman-web-1"
+
+NODE = (
+    'const db=require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db",{readonly:true});'
+    'console.log(JSON.stringify(db.prepare("SELECT slug, dimensions, age_range, category, status FROM equipment").all()))'
+)
+raw = subprocess.run(["docker", "exec", CONTAINER, "node", "-e", NODE],
+                     capture_output=True, text=True).stdout.strip()
+try:
+    rows = json.loads(raw)
+except Exception as exc:
+    print("  R92 BROKEN PROBE: could not read the fleet (%s)" % exc)
+    print("R92_BAD=1 R92_UNITS=0")
+    sys.exit(0)
+
+DIM_RE = re.compile(r'(\d+(?:\.\d+)?)\s*(?:ft\b|\')\s*(?:(\d+(?:\.\d+)?)\s*(?:in\b|"|\u201d))?', re.I)
+
+
+def dim_feet(s):
+    out = []
+    for m in DIM_RE.finditer(str(s or "").strip()):
+        out.append(float(m.group(1)) + (float(m.group(2)) / 12 if m.group(2) else 0.0))
+    return out
+
+
+def is_addon(c):
+    return re.match(r"^add[-_]ons$", str(c or ""), re.I) is not None
+
+
+bad = 0
+problems = []
+checked = 0
+
+fleet = [r for r in rows if r.get("status") == "available" and not is_addon(r.get("category"))]
+if len(fleet) < 10:
+    bad += 1
+    problems.append("the fleet came back as %d units -- a clearance audit over almost nothing "
+                    "is not an audit" % len(fleet))
+
+for r in fleet:
+    dims = dim_feet(r.get("dimensions"))
+    if len(dims) < 2:
+        continue  # the page deliberately omits the space answer; nothing to check
+    checked += 1
+    page = subprocess.run(["curl", "-s", "-m", "25",
+                           "http://127.0.0.1:%s/equipment/%s" % (PORT, r["slug"])],
+                          capture_output=True, text=True).stdout
+    text = html.unescape(re.sub(r"<[^>]+>", " ", page))
+    text = re.sub(r"\s+", " ", text)
+    want_l, want_w = math.ceil(dims[0] + 10), math.ceil(dims[1] + 10)
+    m = re.search(r"Allow about (\d+) by (\d+) feet", text)
+    if not m:
+        bad += 1
+        problems.append("%s states its dimensions as %r but the page carries no footprint "
+                        "figure at all" % (r["slug"], r.get("dimensions")))
+        continue
+    got_l, got_w = int(m.group(1)), int(m.group(2))
+    if (got_l, got_w) != (want_l, want_w):
+        bad += 1
+        problems.append("%s %r -> page says allow %d by %d feet, the stored dimensions give "
+                        "%d by %d" % (r["slug"], r.get("dimensions"), got_l, got_w, want_l, want_w))
+    if len(dims) >= 3:
+        want_h = math.ceil(dims[2] + 2)
+        mh = re.search(r"roughly (\d+) feet of overhead clearance", text)
+        if not mh:
+            bad += 1
+            problems.append("%s is %.2f ft tall but the page states no overhead clearance"
+                            % (r["slug"], dims[2]))
+        elif int(mh.group(1)) != want_h:
+            bad += 1
+            problems.append("%s %r is %.2f ft tall -> page says allow %s feet overhead, the "
+                            "stored height needs %d. Clearance advice that is SHORT is the kind "
+                            "a branch finds."
+                            % (r["slug"], r.get("dimensions"), dims[2], mh.group(1), want_h))
+
+# --- the other half of R92: no available unit may fall out of every age band --------
+page = subprocess.run(["curl", "-s", "-m", "25", "http://127.0.0.1:%s/" % PORT],
+                      capture_output=True, text=True).stdout
+MARK = "Which rental is right for your party?"
+if MARK not in page:
+    bad += 1
+    problems.append("the age chooser is not on the homepage, so band coverage cannot be checked")
+else:
+    chooser = page.split(MARK, 1)[1].split("</section>", 1)[0]
+    cards = re.split(r"<h3[^>]*>", chooser)[1:]
+    seen = {}
+    for c in cards:
+        for s in re.findall(r'href="/equipment/([a-z0-9\-]+)"', c):
+            seen[s] = seen.get(s, 0) + 1
+    for r in fleet:
+        n = seen.get(r["slug"], 0)
+        if n != 1:
+            bad += 1
+            problems.append("%s (age_range %r) appears in %d bands -- every available unit must "
+                            "appear in exactly one" % (r["slug"], r.get("age_range"), n))
+
+for p in problems:
+    print("  R92 " + p)
+print("R92_BAD=%d R92_UNITS=%d" % (bad, checked))
+R92_PROBE_PY
+R92OUT=$(BM_GATE_NAME="$NAME" python3 "$WORK/r92probe.py" "$PORT")
+printf '%s\n' "$R92OUT" | grep '  R92 ' || true
+R92BAD=$(printf '%s\n' "$R92OUT" | sed -n 's/.*R92_BAD=\([0-9]*\).*/\1/p')
+R92N=$(printf '%s\n' "$R92OUT" | sed -n 's/.*R92_UNITS=\([0-9]*\).*/\1/p')
+if [ -z "$R92BAD" ]; then
+  bad "the clearance probe produced no verdict -- treat as broken, not as a pass"
+elif [ "${R92N:-0}" -lt 5 ]; then
+  bad "the clearance probe audited ${R92N:-0} units -- expected every unit that states dimensions"
+elif [ "$R92BAD" = "0" ]; then
+  ok "clearance figures on all $R92N dimensioned units match their stored dimensions, inches included"
+else
+  bad "$R92BAD clearance or band-coverage problem(s) (each named above)"
+fi
+
 echo "TRUST_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
