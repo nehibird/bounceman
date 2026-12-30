@@ -69,6 +69,8 @@ app.locals.faqJsonLd = require('./lib/helpers').faqJsonLd;
 // R66: the visible half of the same FAQ. Registered here or the template throws, exactly as
 // trustedBy() did. faqJsonLd alone emitted FAQPage schema with no matching on-page content.
 app.locals.faqSection = require('./lib/helpers').faqSection;
+app.locals.contactFaqQa = require('./lib/helpers').contactFaqQa;
+app.locals.serviceAreaProse = require('./lib/helpers').serviceAreaProse;
 // R68: delivery reach and occasions for a unit page. Registered here or the template throws.
 app.locals.unitSpecProse = require('./lib/helpers').unitSpecProse;
 // R71: business-wide reviews for unit pages, which have no unit-specific ones.

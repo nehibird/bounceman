@@ -277,7 +277,7 @@ router.get('/about', (req, res) => {
 // Contact
 router.get('/contact', (req, res) => {
   const settings = getSettings();
-  res.render('public/contact', { title: 'Contact Bounce Man | Party Equipment Rental | Tonkawa OK', metaDescription: 'Contact Bounce Man for bounce house and water slide rentals in Tonkawa, OK. Call (580) 308-9288 or send us a message. Serving Kay County and surrounding areas.', canonicalPath: '/contact', settings, page: 'contact' });
+  res.render('public/contact', { townsByFee: DELIVERY_TOWNS, cityPages: DELIVERY_CITY_PAGES, title: 'Contact Bounce Man | Party Equipment Rental | Tonkawa OK', metaDescription: 'Contact Bounce Man for bounce house and water slide rentals in Tonkawa, OK. Call (580) 308-9288 or send us a message. Serving Kay County and surrounding areas.', canonicalPath: '/contact', settings, page: 'contact' });
 });
 
 // Contact form POST
@@ -294,20 +294,20 @@ router.post('/contact', (req, res) => {
   // Spam check 0: CAPTCHA — math challenge
   if (!captcha || !_captcha_answer || String(captcha).trim() !== String(_captcha_answer).trim()) {
     console.log('[SPAM] CAPTCHA failed from', req.ip);
-    return res.render('public/contact', { title: 'Contact Us - Bounce Man Rentals', settings: getSettings(), page: 'contact', success: 'Thanks for reaching out! We\'ll get back to you within 24 hours.' });
+    return res.render('public/contact', { townsByFee: DELIVERY_TOWNS, cityPages: DELIVERY_CITY_PAGES, title: 'Contact Us - Bounce Man Rentals', settings: getSettings(), page: 'contact', success: 'Thanks for reaching out! We\'ll get back to you within 24 hours.' });
   }
 
   // Spam check 1: Honeypot — bots fill hidden "website_url" field
   if (website_url) {
     console.log('[SPAM] Honeypot triggered from', req.ip);
-    return res.render('public/contact', { title: 'Contact Us - Bounce Man Rentals', settings: getSettings(), page: 'contact', success: 'Thanks for reaching out! We\'ll get back to you within 24 hours.' });
+    return res.render('public/contact', { townsByFee: DELIVERY_TOWNS, cityPages: DELIVERY_CITY_PAGES, title: 'Contact Us - Bounce Man Rentals', settings: getSettings(), page: 'contact', success: 'Thanks for reaching out! We\'ll get back to you within 24 hours.' });
   }
 
   // Spam check 2: Timing — reject if submitted in under 3 seconds
   const formTime = parseInt(_ts || '0');
   if (formTime && (Date.now() - formTime) < 3000) {
     console.log('[SPAM] Too fast from', req.ip);
-    return res.render('public/contact', { title: 'Contact Us - Bounce Man Rentals', settings: getSettings(), page: 'contact', success: 'Thanks for reaching out! We\'ll get back to you within 24 hours.' });
+    return res.render('public/contact', { townsByFee: DELIVERY_TOWNS, cityPages: DELIVERY_CITY_PAGES, title: 'Contact Us - Bounce Man Rentals', settings: getSettings(), page: 'contact', success: 'Thanks for reaching out! We\'ll get back to you within 24 hours.' });
   }
 
   // Spam check 3: Rate limit — max 3 per IP per hour
@@ -317,7 +317,7 @@ router.post('/contact', (req, res) => {
   contactRateMap[ip] = contactRateMap[ip].filter(t => now - t < 3600000);
   if (contactRateMap[ip].length >= 3) {
     console.log('[SPAM] Rate limit hit from', ip);
-    return res.render('public/contact', { title: 'Contact Us - Bounce Man Rentals', settings: getSettings(), page: 'contact', success: 'Thanks for reaching out! We\'ll get back to you within 24 hours.' });
+    return res.render('public/contact', { townsByFee: DELIVERY_TOWNS, cityPages: DELIVERY_CITY_PAGES, title: 'Contact Us - Bounce Man Rentals', settings: getSettings(), page: 'contact', success: 'Thanks for reaching out! We\'ll get back to you within 24 hours.' });
   }
   contactRateMap[ip].push(now);
 
@@ -371,7 +371,7 @@ router.post('/contact', (req, res) => {
     }
   } catch (e) { console.error('[CONTACT] n8n trigger error:', e.message); }
 
-  res.render('public/contact', {
+  res.render('public/contact', { townsByFee: DELIVERY_TOWNS, cityPages: DELIVERY_CITY_PAGES,
     title: 'Contact Us - Bounce Man Rentals',
     settings: getSettings(),
     page: 'contact',

@@ -25,7 +25,7 @@
       <!-- Contact Form -->
       <div class="col-lg-7">
         <div style="background:white;border-radius:20px;padding:40px;box-shadow:0 8px 30px rgba(0,0,0,0.08)">
-          <h3 style="color:var(--bm-blue);font-weight:700;margin-bottom:8px">Send Us a Message</h3>
+          <h2 style="color:var(--bm-blue);font-weight:700;margin-bottom:8px;font-size:1.75rem">Send Us a Message</h2>
           <p style="color:#666;margin-bottom:30px">Fill out the form below and we will get back to you within 24 hours.</p>
 
           <form action="/contact" method="POST">
@@ -98,9 +98,9 @@
               <svg class="bm-i" style="font-size:24px;color:white" aria-hidden="true"><use href="#i-phone"/></svg>
             </div>
             <div>
-              <h6 style="color:var(--bm-blue);font-weight:700;margin-bottom:4px">Phone</h6>
+              <h3 style="color:var(--bm-blue);font-weight:700;margin-bottom:4px;font-size:1rem">Phone</h3>
               <a href="tel:${settings.company_phone || ''}" style="color:var(--bm-orange-text);font-weight:600;text-decoration:none;font-size:18px">${settings.company_phone || 'Coming soon'}</a>
-              <p style="color:var(--bm-muted);font-size:13px;margin:4px 0 0">Call or text anytime</p>
+              <p style="color:var(--bm-muted);font-size:13px;margin:4px 0 0">Call or text any day of the week</p>
             </div>
           </div>
 
@@ -110,7 +110,7 @@
               <svg class="bm-i" style="font-size:24px;color:white" aria-hidden="true"><use href="#i-envelope"/></svg>
             </div>
             <div>
-              <h6 style="color:var(--bm-blue);font-weight:700;margin-bottom:4px">Email</h6>
+              <h3 style="color:var(--bm-blue);font-weight:700;margin-bottom:4px;font-size:1rem">Email</h3>
               <a href="mailto:${settings.company_email || ''}" style="color:var(--bm-orange-text);font-weight:600;text-decoration:none;font-size:16px">${settings.company_email || ''}</a>
               <p style="color:var(--bm-muted);font-size:13px;margin:4px 0 0">We reply within 24 hours</p>
             </div>
@@ -122,7 +122,7 @@
               <svg class="bm-i" style="font-size:24px;color:white" aria-hidden="true"><use href="#i-map-marker-alt"/></svg>
             </div>
             <div>
-              <h6 style="color:var(--bm-blue);font-weight:700;margin-bottom:4px">Address</h6>
+              <h3 style="color:var(--bm-blue);font-weight:700;margin-bottom:4px;font-size:1rem">Address</h3>
               <p style="color:#555;font-weight:600;margin:0">113 N Barrick Way</p>
               <p style="color:#555;margin:0">Tonkawa, OK 74653</p>
             </div>
@@ -134,7 +134,7 @@
               <svg class="bm-i" style="font-size:24px;color:white" aria-hidden="true"><use href="#i-clock"/></svg>
             </div>
             <div>
-              <h6 style="color:var(--bm-blue);font-weight:700;margin-bottom:4px">Business Hours</h6>
+              <h3 style="color:var(--bm-blue);font-weight:700;margin-bottom:4px;font-size:1rem">Business Hours</h3>
               <p style="color:#555;font-weight:600;margin:0">Every day, including Sunday</p>
               <p style="color:#555;margin:0">8:00 AM - 8:00 PM</p>
               <p style="color:var(--bm-muted);font-size:13px;margin:4px 0 0">Open year-round</p>
@@ -144,7 +144,7 @@
           <!-- Quick Note -->
           <div style="background:var(--bm-gradient-cool);border-radius:20px;padding:25px;color:white;text-align:center">
             <svg class="bm-i" style="font-size:28px;margin-bottom:10px;color:var(--bm-yellow)" aria-hidden="true"><use href="#i-bolt"/></svg>
-            <h6 style="font-weight:700;margin-bottom:8px">Need a Quick Quote?</h6>
+            <h3 style="font-weight:700;margin-bottom:8px;font-size:1rem">Need a Quick Quote?</h3>
             <p style="opacity:0.85;font-size:14px;margin-bottom:15px">Tell us your event date, location, and guest count for an instant estimate.</p>
             <a href="/booking" class="btn btn-sm rounded-pill px-4" style="background:white;color:var(--bm-blue);font-weight:700">Start Booking <svg class="bm-i ms-1" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
           </div>
@@ -154,5 +154,17 @@
     </div>
   </div>
 </section>
+
+<!-- R95: service area + the questions asked before a call. Figures derive from townsByFee (= DELIVERY_TOWNS), never restated here. -->
+${ (function () {
+  var towns = typeof townsByFee !== 'undefined' && townsByFee ? townsByFee : {};
+  var pages = typeof cityPages !== 'undefined' && cityPages ? cityPages : {};
+  var area = typeof serviceAreaProse === 'function' ? serviceAreaProse(towns, pages) : '';
+  var qa = typeof contactFaqQa === 'function' ? contactFaqQa(settings, towns) : [];
+  if (!qa.length) return area;
+  return area
+    + faqSection(qa, { heading: 'Questions people ask before they call', bg: '#fff' })
+    + faqJsonLd(qa);
+})() }
 
 `, scripts: '<script>flatpickr("#eventDatePicker", { minDate: "today", dateFormat: "Y-m-d", disableMobile: true });(function(){var a=Math.floor(Math.random()*10)+1,b=Math.floor(Math.random()*10)+1;document.getElementById("captcha-q").textContent="What is "+a+" + "+b+"?";document.getElementById("captcha-a").value=String(a+b);})();</script>' }) %>

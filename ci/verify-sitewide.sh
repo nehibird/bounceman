@@ -222,5 +222,205 @@ R86_LEAF_PY
   else bad "$p breadcrumb leaf ${2:-NONE} does not match the start of its <title>"; fi
 done
 
+# --- R95: /contact must carry real depth, and its delivery figures must match the data ------
+# /contact was 689 words against a key page's 2,203 and said nothing about where we deliver.
+# The depth added is the service area and the five questions asked before a call -- every
+# figure derived from DELIVERY_TOWNS, the object /delivery and its map already render from, so
+# a town moving tier updates this page too rather than leaving a stale number behind.
+#
+# THIS ASSERTS THE FIGURES, NOT A WORD COUNT. A word floor is the one thing the item forbids
+# chasing: "a page that reaches 1,950 words by repeating itself scores worse", and R86 refused
+# to pad this same page from 409 words to a 1,950 floor. So it recomputes each tier's UNIQUE
+# town count and farthest mile from the data and requires the page to state those, requires
+# every free-tier town to be named, requires the visible Q&A count to equal the FAQPage
+# mainEntity count, and requires no skipped heading level.
+cat > "$WORK/r95probe.py" <<'R95_PROBE_PY'
+"""R95: /contact must carry real depth whose delivery figures match DELIVERY_TOWNS.
+
+Asserts the CLAIM against the data, not a word count. A word floor is the one thing the item
+forbids chasing ("a page that reaches 1,950 words by repeating itself scores worse"), so this
+checks instead that:
+  1. every town-count and farthest-mile figure the page states equals the UNIQUE count and max
+     distance in the delivery data that /delivery renders from,
+  2. every free-tier town is actually named on the page,
+  3. the visible Q&A count equals the FAQPage mainEntity count (schema without matching visible
+     copy is against Google's own structured-data guidelines), and
+  4. the page skips no heading level.
+"""
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+
+PORT = sys.argv[1]
+CONTAINER = os.environ.get("BM_GATE_NAME") or "bounceman-web-1"
+
+page = subprocess.run(["curl", "-s", "-m", "25", "http://127.0.0.1:%s/contact" % PORT],
+                      capture_output=True, text=True).stdout
+
+NODE = ('const p=require("/app/routes/public.js");'
+        'console.log("x")')
+raw = subprocess.run(
+    ["docker", "exec", CONTAINER, "node", "-e",
+     'const s=require("fs").readFileSync("/app/routes/public.js","utf8");'
+     'const m=s.match(/const DELIVERY_TOWNS\\s*=\\s*(\\{[\\s\\S]*?\\n\\});/);'
+     'if(!m){console.log("NOFIND");process.exit(0)}'
+     'console.log(JSON.stringify(eval("("+m[1]+")")))'],
+    capture_output=True, text=True).stdout.strip()
+
+bad = 0
+problems = []
+
+
+def fail(msg):
+    global bad
+    bad += 1
+    problems.append(msg)
+
+
+if not page or len(page) < 2000:
+    fail("could not fetch /contact from the gate container (%d bytes)" % len(page))
+    print("  R95 " + problems[0])
+    print("R95_BAD=%d R95_QA=0 R95_WORDS=0" % bad)
+    sys.exit(0)
+
+try:
+    towns = json.loads(raw)
+except Exception:
+    towns = None
+
+if not towns:
+    fail("could not read DELIVERY_TOWNS from the container -- a gate that cannot see the data "
+         "cannot check a figure derived from it")
+else:
+    # UNIQUE by town name: DELIVERY_TOWNS is keyed by ZIP, so Ponca City appears three times in
+    # the free tier and Enid twice in the $95 one. The tier notes on /delivery say Twelve /
+    # Seven / Sixteen, which are the unique counts, and this page must agree with those.
+    def uniq(fee):
+        seen, out = set(), []
+        for t in towns.get(fee, []):
+            n = (t or {}).get("n")
+            if n and n not in seen:
+                seen.add(n)
+                out.append(t)
+        return out
+
+    text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", page, flags=re.S | re.I)
+    text = re.sub(r"</?(p|div|li|ul|ol|h[1-6]|section|br|tr|td)\b[^>]*>", ". ", text, flags=re.I)
+    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+    text = re.sub(r"\s*\.(?:\s*\.)+", ". ", text)
+    text = re.sub(r"\s+", " ", text)
+
+    NUMWORD = {0: "zero", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six",
+               7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve",
+               13: "thirteen", 14: "fourteen", 15: "fifteen", 16: "sixteen", 17: "seventeen"}
+
+    for fee, label in (("0", "free"), ("60", "$60"), ("95", "$95")):
+        lst = uniq(fee)
+        if not lst:
+            fail("the %s tier is empty in DELIVERY_TOWNS -- nothing to check" % label)
+            continue
+        n = len(lst)
+        far = max(int(float(t.get("mi") or 0)) for t in lst)
+        # the page must state this tier's own count, as a numeral or a word
+        if not re.search(r"\b%d\b\s+towns?" % n, text) and NUMWORD.get(n, "~") not in text.lower():
+            fail("/contact does not state the %s tier's town count of %d; DELIVERY_TOWNS has %d "
+                 "unique towns there" % (label, n, n))
+        if not re.search(r"\b%d\b\s*miles" % far, text):
+            fail("/contact does not state %d miles, the farthest town in the %s tier"
+                 % (far, label))
+
+    # NO CONTRADICTORY FIGURE ANYWHERE ON THE PAGE. The must-state check above is satisfied by
+    # the right number appearing ANYWHERE, so when the mutation run hardcoded "11 towns" into
+    # the service-area card the gate reported zero findings -- the Q&A answer below it still
+    # said 12, which satisfied the check while the page contradicted itself in two places. A
+    # figure that is merely present is not a figure that is right. So: every "<N> towns" and
+    # every "<N> miles" the page states must be a real figure from the data.
+    valid_counts = {len(uniq(f)) for f in ("0", "60", "95") if uniq(f)}
+    for m in re.finditer(r"\b(\d+)\s+towns?\b", text):
+        if int(m.group(1)) not in valid_counts:
+            fail("/contact states %s towns, which matches no tier in the data (%s)"
+                 % (m.group(1), ", ".join(str(c) for c in sorted(valid_counts))))
+    valid_miles = {int(float(t.get("mi") or 0)) for f in ("0", "60", "95") for t in uniq(f)}
+    for m in re.finditer(r"\b(\d+)\s*miles\b", text):
+        if int(m.group(1)) not in valid_miles:
+            fail("/contact states %s miles, which is no town's distance in the data"
+                 % m.group(1))
+
+    # EVERY TIER'S TOWNS, NOT ONLY THE FREE ONE. Checking just the free tier passed the
+    # mutation that stripped the town list out of all three service-area cards, because the
+    # Q&A answer below still names the twelve free towns -- while the $60 and $95 cards were
+    # left claiming "7 towns" and "16 towns" and naming none of them. A page that states a
+    # count owes the reader the names behind it.
+    for fee, label in (("0", "free"), ("60", "$60"), ("95", "$95")):
+        missing = [t["n"] for t in uniq(fee) if t["n"].lower() not in text.lower()]
+        if missing:
+            fail("/contact states the %s tier's town count but omits %d of its towns: %s"
+                 % (label, len(missing), ", ".join(missing)))
+
+# visible Q&A vs FAQPage parity.
+# SCOPED TO THE Q&A SECTION. Counting every <h3> on the page that ends in "?" also counted the
+# "Need a Quick Quote?" CTA card label, reporting 6 visible against 5 declared and reading like
+# a schema defect when the markup was correct -- the same instrument bug as R91's probe, which
+# split on every <h3> in the homepage and called ten unrelated cards "band cards". The section
+# is located by its own heading, and its absence FAILS LOUDLY rather than passing on zero.
+QA_HEADING = "Questions people ask before they call"
+if QA_HEADING not in page:
+    fail("/contact no longer carries the %r section -- the Q&A parity check has nothing to "
+         "audit, which is a failure and not a pass" % QA_HEADING)
+    qa_html = ""
+else:
+    qa_html = page.split(QA_HEADING, 1)[1].split("</section>", 1)[0]
+visible = len(re.findall(r"<h3[^>]*>[^<]*\?</h3>", qa_html, re.I))
+schema_n = 0
+for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+    try:
+        obj = json.loads(m.group(1))
+    except Exception:
+        continue
+    if isinstance(obj, dict) and obj.get("@type") == "FAQPage":
+        schema_n += len(obj.get("mainEntity") or [])
+if schema_n == 0:
+    fail("/contact emits no FAQPage schema")
+elif visible != schema_n:
+    fail("/contact renders %d visible question headings but declares %d in FAQPage -- schema "
+         "with no matching visible copy is against Google's structured-data guidelines"
+         % (visible, schema_n))
+
+# heading order: no skipped level
+levels = [int(m.group(1)) for m in re.finditer(r"<h([1-6])\b", page, re.I)]
+prev = 0
+for lv in levels:
+    if prev and lv > prev + 1:
+        fail("/contact skips a heading level: h%d follows h%d" % (lv, prev))
+        break
+    prev = lv
+
+words = len(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(
+    r"<(script|style)[^>]*>.*?</\1>", " ", page, flags=re.S | re.I))).split())
+
+for p in problems:
+    print("  R95 " + p)
+print("R95_BAD=%d R95_QA=%d R95_WORDS=%d" % (bad, schema_n, words))
+R95_PROBE_PY
+R95OUT=$(BM_GATE_NAME="$NAME" python3 "$WORK/r95probe.py" "$PORT")
+printf '%s\n' "$R95OUT" | grep '  R95 ' || true
+R95BAD=$(printf '%s\n' "$R95OUT" | sed -n 's/.*R95_BAD=\([0-9]*\).*/\1/p')
+R95QA=$(printf '%s\n' "$R95OUT" | sed -n 's/.*R95_QA=\([0-9]*\).*/\1/p')
+R95W=$(printf '%s\n' "$R95OUT" | sed -n 's/.*R95_WORDS=\([0-9]*\).*/\1/p')
+if [ -z "$R95BAD" ]; then
+  bad "the /contact depth probe produced no verdict -- treat as broken, not as a pass"
+elif [ "${R95W:-0}" -lt 1000 ]; then
+  bad "/contact rendered ${R95W:-0} words -- the R95 depth blocks are missing or empty"
+elif [ "${R95QA:-0}" -lt 5 ]; then
+  bad "/contact declares ${R95QA:-0} FAQPage entries, expected the 5 contact answers"
+elif [ "$R95BAD" = "0" ]; then
+  ok "/contact carries $R95W words, $R95QA answers, and delivery figures matching the data"
+else
+  bad "$R95BAD /contact depth problem(s) (each named above)"
+fi
+
 echo "SITEWIDE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
