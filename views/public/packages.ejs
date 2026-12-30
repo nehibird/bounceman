@@ -25,7 +25,7 @@
         <div class="bg-white rounded-4 overflow-hidden shadow-sm h-100 d-flex flex-column" style="border-top:4px solid ${i % 3 === 0 ? 'var(--bm-orange)' : i % 3 === 1 ? 'var(--bm-blue)' : 'var(--bm-pink)'}">
           <div class="p-4 flex-grow-1">
             <div class="d-flex justify-content-between align-items-start mb-3">
-              <h4 style="color:var(--bm-blue);font-weight:700;margin:0">${pkg.name}</h4>
+              <h2 style="color:var(--bm-blue);font-weight:700;margin:0;font-size:1.5rem">${pkg.name}</h2>
               ${pkg.savings ? '<span class="badge rounded-pill" style="background:var(--bm-green);color:white;font-size:13px;font-weight:700">Save $' + pkg.savings + '!</span>' : ''}
             </div>
 
@@ -37,12 +37,12 @@
 
             ${pkg.description ? '<p class="text-muted mb-3" style="line-height:1.6">' + pkg.description + '</p>' : ''}
 
-            <h6 style="font-weight:700;color:#333;margin-bottom:12px"><svg class="bm-i me-2" style="color:var(--bm-orange)" aria-hidden="true"><use href="#i-box-open"/></svg>Included Items</h6>
-            <ul class="list-unstyled mb-0">
-              ${pkg.items_list.split(',').map(function(itm) {
-                return '<li class="mb-2"><svg class="bm-i me-2" style="color:var(--bm-green)" aria-hidden="true"><use href="#i-check-circle"/></svg>' + itm.trim() + '</li>';
-              }).join('')}
-            </ul>
+            <h3 style="font-weight:700;color:#333;margin-bottom:12px;font-size:1rem"><svg class="bm-i me-2" style="color:var(--bm-orange)" aria-hidden="true"><use href="#i-box-open"/></svg>Included Items</h3>
+            ${ (typeof packageDetail === 'function' && (pkg.units || []).length)
+                ? packageDetail(pkg)
+                : '<ul class="list-unstyled mb-0">' + pkg.items_list.split(',').map(function(itm) {
+                    return '<li class="mb-2">' + itm.trim() + '</li>';
+                  }).join('') + '</ul>' }
           </div>
 
           <div class="p-4 pt-0">
@@ -66,7 +66,7 @@
     <!-- Custom Bundle CTA -->
     <div class="mt-5 text-center bg-white rounded-4 p-5 shadow-sm">
       <div style="font-size:48px;margin-bottom:16px"><svg class="bm-i" style="color:var(--bm-purple)" aria-hidden="true"><use href="#i-puzzle-piece"/></svg></div>
-      <h3 style="color:var(--bm-blue);font-weight:700">Can't find what you need?</h3>
+      <h2 style="color:var(--bm-blue);font-weight:700;font-size:1.75rem">Can't find what you need?</h2>
       <p class="text-muted mb-4" style="max-width:500px;margin:0 auto">Build your own custom bundle by selecting exactly the equipment you want. Mix and match to create the perfect party setup!</p>
       <a href="/booking" class="btn btn-book-now btn-lg">
         <svg class="bm-i me-2" aria-hidden="true"><use href="#i-wand-magic-sparkles"/></svg>Build Your Own Bundle
@@ -74,5 +74,13 @@
     </div>
   </div>
 </section>
+
+<!-- R95: package answers. Everything is computed from each package's equipment rows -- capacity_kids, age_range, power_required -- and NOT ONE of them restates a package price, because the booking engine does not honour those figures (see R98). -->
+${ (function () {
+  if (typeof packagesFaqQa !== 'function' || typeof faqSection !== 'function') return '';
+  var qa = packagesFaqQa(packages);
+  if (!qa.length) return '';
+  return faqSection(qa, { heading: 'About the packages', bg: '#fff' }) + faqJsonLd(qa);
+})() }
 
 `, scripts: '' }) %>

@@ -258,6 +258,16 @@ router.get('/packages', (req, res) => {
     p.savings = regular > p.price ? Math.round(regular - p.price) : 0;
   });
 
+  // R95: the units themselves, not just their names. packageDetail() and packagesFaqQa() read
+  // capacity_kids, age_range, dimensions, setup_time_min and power_required off these rows, so
+  // the page states what is in the equipment table rather than a second copy of it. One
+  // prepared statement reused across the packages -- there are two.
+  const pkgUnits = db.prepare(
+    'SELECT e.* FROM package_items pi JOIN equipment e ON e.id = pi.equipment_id'
+    + ' WHERE pi.package_id = ?'
+  );
+  packages.forEach(p => { p.units = pkgUnits.all(p.id); });
+
   res.render('public/packages', {
     title: 'Rental Packages & Pricing | Bounce Man | Tonkawa OK',
     metaDescription: 'Save on party rentals with Bounce Man packages! Bundle bounce houses, water slides & add-ons for your event in Kay County, Oklahoma. View all packages and pricing.',

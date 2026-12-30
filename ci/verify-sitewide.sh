@@ -422,5 +422,184 @@ else
   bad "$R95BAD /contact depth problem(s) (each named above)"
 fi
 
+# --- R95 /packages: the bundle contents must match the equipment rows behind them ----------
+# /packages was 694 words and listed only the NAMES of the units in each bundle, while every
+# fact a reader needs sits in the equipment table. It now states each unit's capacity, rated
+# ages, measured size, setup time and power needs, plus the totals across the bundle.
+#
+# DELIBERATELY NOT ASSERTED: a package price. The page advertises $249 and $595 with savings
+# badges, and routes/booking.js contains NO package code -- its ?preselect= takes a single uuid
+# while this page sends a comma-joined pair, so "Book This Package" preselects nothing (verified
+# live: one id preselects Monkey Jumper, the pair preselects nothing). Those figures are filed
+# as R98 for Nehemiah, since whether packages are genuinely discounted is a pricing decision.
+# What this gate DOES assert about money is that no saving appears which the day-rate
+# arithmetic does not support -- the R95 /contact lesson, that a figure merely present is not a
+# figure that is right.
+cat > "$WORK/r95pprobe.py" <<'R95P_PROBE_PY'
+"""R95 /packages: the bundle contents must match the equipment rows behind them.
+
+Asserts the CLAIM against the database, not a word count. For every active package it recomputes,
+from that package's own equipment rows, the combined capacity and the number of units needing a
+standard outlet, and requires the page to state them; requires every included unit to be named;
+requires each unit's rated ages and stored dimensions to appear; requires the visible Q&A count
+to equal the FAQPage mainEntity count; and requires no skipped heading level.
+
+It also asserts the page states NO package saving or price that the data does not support, which
+is how the R95 /contact lesson carries over: a figure that is merely present is not a figure that
+is right.
+"""
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+
+PORT = sys.argv[1]
+CONTAINER = os.environ.get("BM_GATE_NAME") or "bounceman-web-1"
+
+page = subprocess.run(["curl", "-s", "-m", "25", "http://127.0.0.1:%s/packages" % PORT],
+                      capture_output=True, text=True).stdout
+
+NODE = (
+    'const db=require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db",{readonly:true});'
+    'const ps=db.prepare("SELECT * FROM packages WHERE active=1 ORDER BY price").all();'
+    'const q=db.prepare("SELECT e.* FROM package_items pi JOIN equipment e ON e.id=pi.equipment_id'
+    ' WHERE pi.package_id=?");'
+    'console.log(JSON.stringify(ps.map(function(p){p.units=q.all(p.id);return p})))'
+)
+raw = subprocess.run(["docker", "exec", CONTAINER, "node", "-e", NODE],
+                     capture_output=True, text=True).stdout.strip()
+
+bad = 0
+problems = []
+
+
+def fail(msg):
+    global bad
+    bad += 1
+    problems.append(msg)
+
+
+text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", page, flags=re.S | re.I)
+text = re.sub(r"</?(p|div|li|ul|ol|h[1-6]|section|br|tr|td)\b[^>]*>", ". ", text, flags=re.I)
+text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+text = re.sub(r"\s*\.(?:\s*\.)+", ". ", text)
+text = re.sub(r"\s+", " ", text)
+
+try:
+    pkgs = json.loads(raw)
+except Exception as exc:
+    pkgs = []
+    fail("could not read the packages from the container (%s) -- a gate that cannot see the "
+         "data cannot check a figure derived from it" % exc)
+
+if not page or len(page) < 2000:
+    fail("could not fetch /packages from the gate container (%d bytes)" % len(page))
+elif not pkgs:
+    if not problems:
+        fail("no active packages in the database -- nothing to audit, which is a failure here "
+             "and not a pass")
+else:
+    for p in pkgs:
+        units = p.get("units") or []
+        name = p.get("name") or "(unnamed)"
+        if not units:
+            fail("package %r has no equipment rows -- the page would show a bundle with no "
+                 "contents" % name)
+            continue
+        if name.lower() not in text.lower():
+            fail("active package %r is not named on /packages" % name)
+        for u in units:
+            if (u.get("name") or "").lower() not in text.lower():
+                fail("%s includes %r and the page does not name it" % (name, u.get("name")))
+            ages = str(u.get("age_range") or "").strip()
+            if ages and ages.lower() not in text.lower() and ages not in html.unescape(page):
+                fail("%s: %s is rated %r and the page does not state it"
+                     % (name, u.get("name"), ages))
+            dims = str(u.get("dimensions") or "").strip()
+            if dims and dims.lower() != "portable":
+                if dims.lower() not in html.unescape(page).lower():
+                    fail("%s: %s measures %r and the page does not state it"
+                         % (name, u.get("name"), dims))
+        kids = sum(int(u.get("capacity_kids") or 0) for u in units)
+        if kids > 0 and not re.search(r"\b%d\b\s+children" % kids, text):
+            fail("%s holds %d children across its units and the page does not state it"
+                 % (name, kids))
+        outlets = sum(1 for u in units if re.search(r"outlet", str(u.get("power_required") or ""),
+                                                    re.I))
+        if outlets == 1 and "one standard outlet" not in text.lower():
+            fail("%s needs one standard outlet and the page does not say so" % name)
+        if outlets > 1 and not re.search(r"\b%d\b\s+standard outlets" % outlets, text.lower()):
+            fail("%s needs %d standard outlets and the page does not say so" % (name, outlets))
+
+    # NO UNSUPPORTED SAVING. The saving the page may state is the sum of the units' day rates
+    # minus the package price, which is what routes/public.js computes. Any other figure beside
+    # the word "save" is a claim the data does not make.
+    ok_savings = set()
+    for p in pkgs:
+        regular = sum(float(u.get("price_daily") or 0) for u in (p.get("units") or []))
+        if regular > float(p.get("price") or 0):
+            ok_savings.add(int(round(regular - float(p.get("price") or 0))))
+    for m in re.finditer(r"[Ss]ave\s*\$\s*([0-9,]+)", text):
+        val = int(m.group(1).replace(",", ""))
+        if val not in ok_savings:
+            fail("/packages claims a saving of $%d, which no active package supports (%s)"
+                 % (val, ", ".join("$%d" % s for s in sorted(ok_savings)) or "none"))
+
+# visible Q&A vs FAQPage parity, SCOPED to the Q&A section so an unrelated card heading ending
+# in "?" cannot be counted -- the R91/R95 instrument bug. Its absence fails loudly.
+QA_HEADING = "About the packages"
+if QA_HEADING not in page:
+    fail("/packages no longer carries the %r section -- the parity check has nothing to audit, "
+         "which is a failure and not a pass" % QA_HEADING)
+    qa_html = ""
+else:
+    qa_html = page.split(QA_HEADING, 1)[1].split("</section>", 1)[0]
+visible = len(re.findall(r"<h3[^>]*>[^<]*\?</h3>", qa_html, re.I))
+schema_n = 0
+for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+    try:
+        obj = json.loads(m.group(1))
+    except Exception:
+        continue
+    if isinstance(obj, dict) and obj.get("@type") == "FAQPage":
+        schema_n += len(obj.get("mainEntity") or [])
+if schema_n == 0:
+    fail("/packages emits no FAQPage schema")
+elif visible != schema_n:
+    fail("/packages renders %d visible question headings but declares %d in FAQPage"
+         % (visible, schema_n))
+
+levels = [int(m.group(1)) for m in re.finditer(r"<h([1-6])\b", page, re.I)]
+prev = 0
+for lv in levels:
+    if prev and lv > prev + 1:
+        fail("/packages skips a heading level: h%d follows h%d" % (lv, prev))
+        break
+    prev = lv
+
+words = len(text.split())
+for p in problems:
+    print("  R95P " + p)
+print("R95P_BAD=%d R95P_QA=%d R95P_WORDS=%d" % (bad, schema_n, words))
+R95P_PROBE_PY
+R95POUT=$(BM_GATE_NAME="$NAME" python3 "$WORK/r95pprobe.py" "$PORT")
+printf '%s\n' "$R95POUT" | grep '  R95P ' || true
+R95PBAD=$(printf '%s\n' "$R95POUT" | sed -n 's/.*R95P_BAD=\([0-9]*\).*/\1/p')
+R95PQA=$(printf '%s\n' "$R95POUT" | sed -n 's/.*R95P_QA=\([0-9]*\).*/\1/p')
+R95PW=$(printf '%s\n' "$R95POUT" | sed -n 's/.*R95P_WORDS=\([0-9]*\).*/\1/p')
+if [ -z "$R95PBAD" ]; then
+  bad "the /packages depth probe produced no verdict -- treat as broken, not as a pass"
+elif [ "${R95PW:-0}" -lt 900 ]; then
+  bad "/packages rendered ${R95PW:-0} words -- the R95 detail blocks are missing or empty"
+elif [ "${R95PQA:-0}" -lt 3 ]; then
+  bad "/packages declares ${R95PQA:-0} FAQPage entries, expected one per package plus two"
+elif [ "$R95PBAD" = "0" ]; then
+  ok "/packages carries $R95PW words, $R95PQA answers, and contents matching the equipment rows"
+else
+  bad "$R95PBAD /packages depth problem(s) (each named above)"
+fi
+
 echo "SITEWIDE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
