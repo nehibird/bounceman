@@ -146,5 +146,144 @@ for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   else ok "$p rendered without an error page"; fi
 done
 
+# --- R91: no age band may claim an age a unit is not rated for ------------------
+# homeChooser's third band read minAgeOf(u) >= 5 and was titled "Big kids, teens and adults".
+# Measured 2026-12-30: that band held six units and THREE carried an upper age on their own
+# label -- buccaneer-bay "5-13", the-gauntlet "5-15", pixel-quest "5-15 (150 lb max per
+# rider)". A unit rated to 13 is not rated for adults. (The backlog item named two of the
+# three; measuring found the third.)
+#
+# This asserts the CLAIM, not the roster: no card whose heading says "adult" may link a unit
+# whose age_range sets an upper bound, and every linked unit must show its rated range beside
+# it. Hardcoding "buccaneer-bay is capped" would pass forever after someone edits that row.
+# The page and the fleet are read from the SAME container, so they cannot describe different
+# fleets -- that was the R90 mistake.
+cat > "$WORK/r91probe.py" <<'R91_PROBE_PY'
+"""R91: no age band may claim an age a unit is not rated for.
+
+Reads the rendered homepage, splits it into the chooser's band cards, and checks each card's
+heading against the age_range of every unit it links -- both read from the SAME container, so
+the page and the evidence can never describe different fleets (the R90 mistake).
+
+Deliberately asserts no unit names and no ages. Hardcoding "buccaneer-bay is capped" would
+pass forever after someone edits that row. The invariant is the claim, not the roster.
+"""
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+
+PORT = sys.argv[1]
+CONTAINER = os.environ.get("BM_GATE_NAME") or "bounceman-web-1"
+
+page = subprocess.run(["curl", "-s", "-m", "25", "http://127.0.0.1:%s/" % PORT],
+                      capture_output=True, text=True).stdout
+
+NODE = (
+    'const db=require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db",{readonly:true});'
+    'console.log(JSON.stringify(db.prepare("SELECT slug, age_range, category, status FROM equipment").all()))'
+)
+raw = subprocess.run(["docker", "exec", CONTAINER, "node", "-e", NODE],
+                     capture_output=True, text=True).stdout.strip()
+try:
+    rows = {r["slug"]: r for r in json.loads(raw)}
+except Exception as exc:
+    print("R91 BROKEN PROBE: could not read the fleet (%s)" % exc)
+    print("R91_BAD=1 R91_CARDS=0")
+    sys.exit(0)
+
+
+def is_all(r):
+    return re.match(r"^\s*all\s*ages", str(r.get("age_range") or ""), re.I) is not None
+
+
+def max_age(r):
+    if is_all(r):
+        return None
+    m = re.match(r"^\s*(\d+)\s*-\s*(\d+)", str(r.get("age_range") or "").strip())
+    return int(m.group(2)) if m else None
+
+
+# SCOPE TO THE CHOOSER FIRST. The first version of this probe split on every <h3> in the
+# page and reported ten "band cards" -- the featured-unit cards, the price-table headings and
+# the add-ons table, none of which are bands and none of which show an age range. Ten FAIL
+# lines about correct markup. The chooser is one section, so cut to it before looking at all.
+MARK = "Which rental is right for your party?"
+if MARK not in page:
+    print("  R91 the age chooser is not on the homepage at all -- nothing to audit")
+    print("R91_BAD=1 R91_CARDS=0")
+    sys.exit(0)
+chooser = page.split(MARK, 1)[1].split("</section>", 1)[0]
+
+# Each band card is an <h3> heading followed by that card's own markup, up to the next card.
+cards = []
+parts = re.split(r'<h3[^>]*>(.*?)</h3>', chooser, flags=re.S)
+for i in range(1, len(parts) - 1, 2):
+    heading = re.sub(r"<[^>]+>", "", parts[i]).strip()
+    body = parts[i + 1].split("<h3")[0]
+    slugs = re.findall(r'href="/equipment/([a-z0-9\-]+)"', body)
+    ranges = [html.unescape(x) for x in re.findall(r'\((all ages|ages [^)<]+)\)', body)]
+    if slugs:
+        cards.append({"heading": heading, "slugs": slugs, "ranges": ranges})
+
+bad = 0
+problems = []
+
+if len(cards) < 4:
+    bad += 1
+    problems.append("found %d band cards on the homepage -- expected the chooser's bands; a "
+                    "probe that sees no cards cannot catch an overclaim" % len(cards))
+
+for c in cards:
+    claims_adults = re.search(r"adult", c["heading"], re.I) is not None
+    for s in c["slugs"]:
+        r = rows.get(s)
+        if r is None:
+            bad += 1
+            problems.append('card "%s" links /equipment/%s, which is not in the fleet'
+                            % (c["heading"], s))
+            continue
+        if claims_adults and max_age(r) is not None:
+            bad += 1
+            problems.append('card "%s" claims adults but links %s, rated %r -- capped at %d'
+                            % (c["heading"], s, r.get("age_range"), max_age(r)))
+    # every linked unit must show its own rated range beside it
+    shown = len(c["ranges"])
+    if shown < len(c["slugs"]):
+        bad += 1
+        problems.append('card "%s" links %d units but shows only %d rated ranges -- a heading '
+                        "without the evidence beside it can drift from the data"
+                        % (c["heading"], len(c["slugs"]), shown))
+
+# The capped big-kid units must still be reachable: the fix must not have deleted them.
+capped = [s for s, r in rows.items()
+          if r.get("status") == "available"
+          and not re.match(r"^add[-_]ons$", str(r.get("category") or ""), re.I)
+          and max_age(r) is not None]
+listed = {s for c in cards for s in c["slugs"]}
+missing = [s for s in capped if s not in listed]
+if missing:
+    bad += 1
+    problems.append("capped units vanished from every band instead of being re-homed: %s"
+                    % ", ".join(sorted(missing)))
+
+for p in problems:
+    print("  R91 " + p)
+print("R91_BAD=%d R91_CARDS=%d" % (bad, len(cards)))
+R91_PROBE_PY
+R91OUT=$(BM_GATE_NAME="$NAME" python3 "$WORK/r91probe.py" "$PORT")
+printf '%s\n' "$R91OUT" | grep '  R91 ' || true
+R91BAD=$(printf '%s\n' "$R91OUT" | sed -n 's/.*R91_BAD=\([0-9]*\).*/\1/p')
+R91CARDS=$(printf '%s\n' "$R91OUT" | sed -n 's/.*R91_CARDS=\([0-9]*\).*/\1/p')
+if [ -z "$R91BAD" ]; then
+  bad "the age-band probe produced no verdict -- treat as broken, not as a pass"
+elif [ "$R91BAD" = "0" ]; then
+  ok "all $R91CARDS age bands claim only ages their units are rated for"
+else
+  bad "$R91BAD age-band claim problem(s) on the homepage (each named above)"
+fi
+
 echo "TRUST_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
