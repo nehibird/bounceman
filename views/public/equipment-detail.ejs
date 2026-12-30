@@ -7,7 +7,8 @@ ${(function() {
 
   var primaryImage = images.find(function(i) { return i.is_primary; }) || images[0];
   var imageUrl = primaryImage ? baseUrl + primaryImage.image_path : baseUrl + '/assets/images/placeholder-bounce.svg';
-  var price = item.price_daily || item.price_4hr || 0;
+  var rate = entryRate(item) || { amount: 0, phrase: '', value: 1, unitCode: 'DAY' };
+  var price = rate.amount;
 
   var productSchema = {
     '@context': 'https://schema.org',
@@ -23,6 +24,15 @@ ${(function() {
       url: baseUrl + '/equipment/' + item.slug,
       priceCurrency: 'USD',
       price: parseFloat(price).toFixed(2),
+      // R90: a bare number is what made this ambiguous in the first place -- 450.00 did not
+      // say whether it bought four hours or a day. referenceQuantity says so outright, and
+      // it matches the <title> and the meta description because all three now read entryRate().
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: parseFloat(price).toFixed(2),
+        priceCurrency: 'USD',
+        referenceQuantity: { '@type': 'QuantitativeValue', value: rate.value, unitCode: rate.unitCode }
+      },
       availability: item.status === 'available' ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition'
     }

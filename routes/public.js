@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../db');
-const { formatRentalPeriod, formatPhoneUS, shouldSendDepositNudge, BM_NAP, OUTLET_FEET } = require('../lib/helpers');
+const { formatRentalPeriod, formatPhoneUS, shouldSendDepositNudge, BM_NAP, OUTLET_FEET, entryRate } = require('../lib/helpers');
 const { imgv, imgAttrs } = require('../lib/img-variants');
 const { bookingLinkPath } = require('../lib/booking-links');
 const { PUBLIC_PAGES } = require('../lib/public-pages');
@@ -219,7 +219,7 @@ router.get('/equipment/:slug', (req, res) => {
         : '';
       return item.name + ' Rental in Kay County, OK' + from + ' | Bounce Man';
     })(),
-    metaDescription: `Rent ${item.name} from Bounce Man${item.short_description ? ' — ' + item.short_description : ''}. Serving Tonkawa, Ponca City & Kay County, OK. From $${parseFloat(item.price_daily || 0).toFixed(0)}/day with free local delivery. Book online.`,
+    metaDescription: `Rent ${item.name} from Bounce Man${item.short_description ? ' — ' + item.short_description : ''}. Serving Tonkawa, Ponca City & Kay County, OK. From $${(entryRate(item) || { amount: 0 }).amount.toFixed(0)} ${(entryRate(item) || { phrase: '' }).phrase} with free local delivery. Book online.`,
     canonicalPath: '/equipment/' + req.params.slug,
     ogImage: primaryImage || undefined,
     settings,

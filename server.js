@@ -55,6 +55,7 @@ app.locals.getReviewStats = require('./lib/helpers').getReviewStats;
 // blocks drift apart the first time one of them is edited.
 app.locals.trustStrip = require('./lib/helpers').trustStrip;
 app.locals.breadcrumbJsonLd = require('./lib/helpers').breadcrumbJsonLd;
+app.locals.entryRate = require('./lib/helpers').entryRate;
 // The named-customer section (2026-12-01). Registered here or the template throws.
 app.locals.trustedBy = require('./lib/helpers').trustedBy;
 // S3: the inline date check for the three scored key pages. A helper for the same reason

@@ -278,5 +278,111 @@ else
   bad "could not fetch the homepage to check the checkout claim"
 fi
 
+# --- R90: one unit must not quote three different prices ------------------------
+# Measured live 2026-12-30: 15 of 17 units put price_4hr in the <title>, price_daily in the
+# Product JSON-LD Offer, and price_daily again in the meta description with a "/day" suffix.
+# An LLM judge reading title + JSON-LD + meta saw three numbers for one unit.
+#
+# This asserts over EVERY unit, not just Riptide, because the acceptance says so and because
+# the bug was systematic -- a per-unit spot check would have called 2 of 17 healthy.
+#
+# It also asserts the WORDING matches the basis, which is the part that was not merely
+# inconsistent but false: the meta description quoted a number and appended "/day" to it.
+# For the one unit with price_4hr NULL the basis is the day, and the wording has to follow.
+#
+# THIS AUDITS 18 UNITS WHILE PRODUCTION HAS 17, and that is correct. The earlier step
+# in this same gate POSTs an admin save with status=available to
+# guaranteed-night-before-delivery, which is status=hidden in production, so this
+# gate's snapshot catalogue has one more unit than the live site. It is a real page
+# rendered by the real code, so auditing it is valid -- and it agrees. Noted because
+# the 18-vs-17 looked like a data discrepancy and cost a quarter of an hour to chase:
+# production is 19 rows / 17 available, the snapshot is byte-identical, and the extra
+# row comes from this gate's own save. Do not assume the count is wrong.
+cat > "$WORK/r90probe.py" <<'R90_PROBE_PY'
+import re, json, subprocess, sys, html
+
+PORT = sys.argv[1]
+SLUGS = sys.argv[2:]
+
+
+def offer(obj):
+    if isinstance(obj, dict):
+        if obj.get("@type") == "Offer" and obj.get("price"):
+            return obj
+        for v in obj.values():
+            r = offer(v)
+            if r:
+                return r
+    if isinstance(obj, list):
+        for v in obj:
+            r = offer(v)
+            if r:
+                return r
+    return None
+
+
+print("%-34s %-7s %-7s %-30s %-16s" % ("slug", "title", "jsonld", "meta", "refQty"))
+bad = 0
+for s in SLUGS:
+    h = subprocess.run(["curl", "-s", "-m", "25", "http://127.0.0.1:%s/equipment/%s" % (PORT, s)],
+                       capture_output=True, text=True).stdout
+    t = re.search(r"<title>(.*?)</title>", h, re.S | re.I)
+    title = html.unescape(t.group(1)) if t else ""
+    tp = re.search(r"\$([0-9]+)", title)
+    m = re.search(r'<meta name="description" content="([^"]*)"', h, re.I)
+    meta = html.unescape(m.group(1)) if m else ""
+    mp = re.search(r"From \$([0-9]+) (for a [a-z0-9\- ]+)", meta)
+    off = None
+    for b in re.finditer(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', h, re.S | re.I):
+        try:
+            o = json.loads(b.group(1))
+        except Exception:
+            continue
+        off = off or offer(o)
+    lv = str(off.get("price")).split(".")[0] if off else "-"
+    ps = (off or {}).get("priceSpecification") or {}
+    rq = ps.get("referenceQuantity") or {}
+    refq = "%s %s" % (rq.get("value", "-"), rq.get("unitCode", "-"))
+    tv = tp.group(1) if tp else "-"
+    mv = mp.group(1) if mp else "-"
+    phrase = mp.group(2) if mp else ""
+    ok = (tv == lv == mv) and tv != "-"
+    # the wording must match the basis: a 4-hour number may not be sold as a day
+    wording_ok = (rq.get("unitCode") == "HUR" and "4-hour" in phrase) or \
+                 (rq.get("unitCode") == "DAY" and "full day" in phrase)
+    if not (ok and wording_ok):
+        bad += 1
+    print("%-34s %-7s %-7s %-30s %-16s %s" % (
+        s, "$" + tv, lv, (("$" + mv + " " + phrase) if mv != "-" else "-")[:30], refq,
+        "" if (ok and wording_ok) else ("<-- DISAGREE" if not ok else "<-- WORDING")))
+print("\nunits where the three disagree or the wording mismatches the basis: %d of %d" % (bad, len(SLUGS)))
+R90_PROBE_PY
+R90SLUGS=$(BM_GATE_NAME="$NAME" python3 - "$WORK" <<'R90_SLUGS_PY'
+import os, subprocess, sys
+out = subprocess.run(
+    ["docker", "exec", os.environ.get("BM_GATE_NAME") or "bounceman-web-1", "node", "-e",
+     'const db=require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db",{readonly:true});'
+     'console.log(db.prepare("SELECT slug FROM equipment WHERE status=(char(97)||char(118)||char(97)'
+     '||char(105)||char(108)||char(97)||char(98)||char(108)||char(101))").all().map(r=>r.slug).join(" "))'],
+    capture_output=True, text=True)
+print(out.stdout.strip())
+R90_SLUGS_PY
+)
+if [ -z "$R90SLUGS" ]; then
+  bad "could not read the unit list -- a price gate that audits no units is not a gate"
+else
+  R90OUT=$(python3 "$WORK/r90probe.py" "$PORT" $R90SLUGS)
+  printf '%s\n' "$R90OUT" | grep -E 'DISAGREE|WORDING' || true
+  R90N=$(printf '%s\n' "$R90OUT" | sed -n 's/.*mismatches the basis: \([0-9]*\) of.*/\1/p')
+  R90T=$(printf '%s\n' "$R90OUT" | sed -n 's/.*mismatches the basis: [0-9]* of \([0-9]*\)/\1/p')
+  if [ -z "$R90T" ] || [ "$R90T" -lt 10 ]; then
+    bad "the price-agreement probe audited ${R90T:-0} units -- expected every unit in the catalogue"
+  elif [ "$R90N" = "0" ]; then
+    ok "all $R90T units agree on one price basis across title, JSON-LD and meta"
+  else
+    bad "$R90N of $R90T units either quote different prices across title, JSON-LD and meta, or word the price in a basis the referenceQuantity contradicts (each named above)"
+  fi
+fi
+
 echo "PUBPRICE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
