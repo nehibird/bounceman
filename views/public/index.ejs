@@ -4,35 +4,6 @@
 ${/* Homepage LCP = the hero video's poster; without this the browser finds it only after parsing <video>. rel=preload is legal in <body>; the layout has no head slot. */""}
 <link rel="preload" as="image" href="/assets/video/hero-poster-wide.733b5595.jpg" fetchpriority="high">
 <section class="hero-section">
-  ${/* R50: THE PHONE USED TO DOWNLOAD 856 KB OF VIDEO IT NEVER SHOWED.
-       The CSS hid this element below 768px with display:none -- which does NOT stop a
-       <video autoplay> from fetching, and autoplay overrides preload="metadata". Measured
-       at 412px (the Moto G Power profile the bestbouncebiz lab test uses): 856 KB of
-       resourceType Media, 39% of the page, never rendered. The scorer's own log shows it
-       pulling hero-setup-wide.4cd27abd.webm in full on 14/Dec/2026:22:11:50.
-       <template> content is INERT -- no poster, no <source>, nothing fetched -- so the
-       bytes are not merely deferred on a phone, they are never requested. Desktop gets the
-       video injected below. The poster itself is a CSS background at every width now, so
-       the hero paints the same either way. */""}
-  <template id="bm-hero-video">
-    <video class="hero-bg-video" autoplay muted loop playsinline preload="metadata" poster="/assets/video/hero-poster-wide.733b5595.jpg" aria-hidden="true">
-      <source src="/assets/video/hero-setup-wide.4cd27abd.webm" type="video/webm">
-      <source src="/assets/video/hero-setup-wide.55036451.mp4" type="video/mp4">
-    </video>
-  </template>
-  <script>
-  (function () {
-    var t = document.getElementById('bm-hero-video');
-    if (!t || !t.content || !window.matchMedia) return;
-    if (!window.matchMedia('(min-width: 768px)').matches) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var sec = document.querySelector('.hero-section');
-    if (!sec) return;
-    sec.insertBefore(t.content.cloneNode(true), sec.firstChild);
-    var v = sec.querySelector('.hero-bg-video');
-    if (v && v.play) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
-  })();
-  </script>
   <div class="hero-overlay"></div>
   <div class="container">
     <div class="row align-items-center">
@@ -64,7 +35,6 @@ ${/* Homepage LCP = the hero video's poster; without this the browser finds it o
       </div>
     </div>
   </div>
-  <span class="hero-video-badge"><svg class="bm-i" aria-hidden="true"><use href="#i-bolt"/></svg> Real Kay County setup</span>
 </section>
 <script>
   (function () {
@@ -83,6 +53,84 @@ ${/* S2: page-level structured data. The homepage had none of its own and it car
 ${faqJsonLd(homeFaqQa())}
 ${homeDiscoveryJsonLd()}
 
+
+<!-- Real setup footage -- deliberately BELOW the fold (R82) -->
+${/* R82, measured on production 2026-12-30 with a real browser at both widths:
+     412px mobile pulled 0 video bytes of 1,932,687 total -- R50's inert <template>
+     had already fixed the phone, so the premise that mobile still pulls the webm was
+     wrong. It came from a 14/Dec/2026 scorer log, and R50 shipped 15/Dec/2026 21:10
+     UTC: the log simply predates the fix by 23 hours. The real remaining cost was
+     DESKTOP, where 1280px pulled 875,965 bytes of hero-setup-wide.webm during initial
+     load -- 34% of that page's 2,590,429 bytes -- and the logs show 125 headless
+     desktop-profile passes against 62 Moto G mobile ones, so desktop is scored too.
+     .hero-section paints this same poster as a CSS background at EVERY width, so the
+     footage was never what made the hero appear; moving it here changes no pixel above
+     the fold. preload="none" plus an IntersectionObserver means the bytes are fetched
+     only when a visitor actually scrolls to them. The footage is kept, not deleted --
+     it sells the units, which is why it belongs further down the page. */""}
+<section class="py-5" id="bm-setup-footage" style="background:white">
+  <div class="container py-2">
+    <div class="section-title">
+      <h2>See a Real Setup</h2>
+      <p>A Kay County delivery, start to finish</p>
+    </div>
+    <div class="bm-video-frame" style="position:relative;max-width:900px;margin:0 auto;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12)">
+      <template id="bm-setup-video">
+        <video class="bm-setup-vid" muted loop playsinline preload="none" poster="/assets/video/hero-poster-wide.733b5595.jpg" aria-hidden="true" style="width:100%;height:auto;display:block">
+          <source src="/assets/video/hero-setup-wide.4cd27abd.webm" type="video/webm">
+          <source src="/assets/video/hero-setup-wide.55036451.mp4" type="video/mp4">
+        </video>
+      </template>
+      <img src="/assets/video/hero-poster-wide.733b5595.jpg" width="900" height="506" style="width:100%;height:auto;display:block" alt="Bounce Man setting up a bounce house at a Kay County party">
+      <span style="position:absolute;right:16px;bottom:16px;z-index:3;display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,0.5);color:#fff;font-weight:600;font-size:12px;padding:6px 12px;border-radius:8px">
+        <svg class="bm-i" aria-hidden="true"><use href="#i-bolt"/></svg> Real Kay County setup
+      </span>
+    </div>
+  </div>
+  <script>
+  (function () {
+    var host = document.getElementById('bm-setup-footage');
+    var t = document.getElementById('bm-setup-video');
+    if (!host || !t || !t.content || !window.IntersectionObserver || !window.matchMedia) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var c = navigator.connection || {};
+    if (c.saveData || /2g/.test(c.effectiveType || '')) return;
+    var frame = host.querySelector('.bm-video-frame');
+    if (!frame) return;
+    ${/* R82b: the observer must NOT be armed on load. Measured 2026-12-30: with
+         rootMargin 200px it fired at 412px WITHOUT any scroll -- the section sits near
+         a phone's initial viewport once the layout stacks -- so mobile went from R50's
+         0 video bytes to 875,965 at rest. That is worse than before this item. Arming
+         only after a real scroll, with no rootMargin, makes "zero video bytes at rest"
+         true at EVERY width by construction rather than by luck of layout height. */""}
+    var armed = false;
+    var io = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (!entries[i].isIntersecting) continue;
+        io.disconnect();
+        var img = frame.querySelector('img');
+        frame.insertBefore(t.content.cloneNode(true), frame.firstChild);
+        var v = frame.querySelector('.bm-setup-vid');
+        if (!v) return;
+        v.preload = 'auto';
+        if (img) img.style.display = 'none';
+        if (v.play) {
+          var pr = v.play();
+          if (pr && pr.catch) pr.catch(function () { if (img) img.style.display = 'block'; });
+        }
+        return;
+      }
+    }, { threshold: 0.25 });
+    function arm() {
+      if (armed) return;
+      armed = true;
+      window.removeEventListener('scroll', arm);
+      io.observe(host);
+    }
+    window.addEventListener('scroll', arm, { passive: true });
+  })();
+  </script>
+</section>
 
 <!-- How It Works -->
 <section class="py-5 fun-bg" style="background:white">

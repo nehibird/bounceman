@@ -125,6 +125,30 @@ fi
 if grep -qE '<link rel="preload"[^>]*hero-poster' "$WORK/k1.html"; then
   ok "the homepage LCP poster is preloaded"
 else bad "the homepage hero poster is no longer preloaded -- LCP regresses"; fi
+
+# R82: NO VIDEO ABOVE THE FOLD, at any width. The hero used to inject a <video> on
+# desktop, which cost 875,965 bytes of hero-setup-wide.webm during initial load --
+# measured 2026-12-30 at 1280px, 34% of that page's 2,590,429 bytes, while 412px
+# already pulled zero thanks to R50's inert <template>. The footage now lives in
+# #bm-setup-footage below the fold behind a scroll-armed IntersectionObserver. This
+# asserts the structure that makes that true, because a byte count needs a browser and
+# this gate has curl: no <video> tag may appear before the below-fold section begins.
+hero_head=$(sed -n '1,/id="bm-setup-footage"/p' "$WORK/k1.html")
+if printf '%s' "$hero_head" | grep -qE '<video'; then
+  bad "a <video> appears above #bm-setup-footage -- the hero is pulling video bytes again"
+else
+  ok "no <video> above the fold on the homepage"
+fi
+if grep -q 'id="bm-setup-footage"' "$WORK/k1.html"; then
+  ok "the below-fold footage section is present"
+else
+  bad "#bm-setup-footage is gone -- the hero video has nowhere deferred to live"
+fi
+if grep -qE '<video[^>]*preload="none"' "$WORK/k1.html"; then
+  ok "the deferred footage declares preload=none"
+else
+  bad "the footage <video> lost preload=none -- it will fetch on parse"
+fi
 # robots.txt must not block a scored page, and the sitemap must list the canonical homepage
 get /robots.txt "$WORK/robots.txt"
 for d in "Disallow: /$" "Disallow: /equipment"; do
