@@ -164,5 +164,63 @@ else
   bad "the water-hookup distance changed -- it is a different requirement from the outlet"
 fi
 
+# --- R86: the trust strip and breadcrumb on EVERY public page --------------------
+# Site-wide scored 78.01 against #3 Sunshine's 91.29, and every item from R55 on had aimed
+# at the 85% key pages. Measured 2026-12-30: NOT ONE of the eight non-key public pages
+# carried the trust strip or a BreadcrumbList, while the key-shaped page carried both.
+#
+# EXACTLY ONE is the assertion, not "at least one", and that is the whole point. The layout
+# emits both unless the page sets trustStripInBody / breadcrumbInBody, and a flag is
+# something a future page can forget. Asserting exactly one catches a forgotten flag (zero)
+# and a stale flag or a second emitter (two) with the same check. Counted with grep -o, not
+# grep -c: grep -c counts LINES, and two strips on one line would read as one.
+for p in /about /contact /faq /packages /booking /delivery /privacy /reviews / "$BM_KEY_BOUNCE" "$BM_KEY_SLIDE"; do
+  SWF="$WORK/sw$(printf '%s' "$p" | tr -c 'a-zA-Z0-9' '_').html"
+  code=$(curl -s -o "$SWF" -w '%{http_code}' --max-time 25 "http://127.0.0.1:$PORT$p")
+  if [ "$code" != "200" ]; then bad "$p returned $code -- cannot audit a page that does not serve"; continue; fi
+  nt=$(grep -o 'id="trust"' "$SWF" | wc -l)
+  [ "$nt" -eq 1 ] && ok "$p carries exactly one trust strip" \
+    || bad "$p has $nt trust strips -- want exactly 1 (0 = a page the layout missed, 2 = a stale trustStripInBody)"
+  # The homepage is the breadcrumb root, so it correctly has none: a crumb of Home > Home
+  # would be noise. Every other page must carry exactly one.
+  nb=$(grep -o 'BreadcrumbList' "$SWF" | wc -l)
+  if [ "$p" = "/" ]; then
+    [ "$nb" -eq 0 ] && ok "/ has no breadcrumb, which is right for the root" \
+      || bad "/ emits $nb BreadcrumbList -- the root is its own crumb"
+  else
+    [ "$nb" -eq 1 ] && ok "$p carries exactly one BreadcrumbList" \
+      || bad "$p has $nb BreadcrumbList -- want exactly 1"
+  fi
+done
+
+# The breadcrumb leaf is taken from the page's own <title>, so it can never drift from what
+# the page calls itself. Assert that linkage directly rather than trusting the helper.
+for p in /about /privacy /reviews; do
+  SWF="$WORK/sw$(printf '%s' "$p" | tr -c 'a-zA-Z0-9' '_').html"
+  [ -s "$SWF" ] || continue
+  LEAF=$(python3 - "$SWF" <<'R86_LEAF_PY'
+import sys, re, json, html
+h = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+leaf = ""
+for m in re.finditer(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', h, re.S | re.I):
+    try:
+        b = json.loads(m.group(1))
+    except Exception:
+        continue
+    if isinstance(b, dict) and b.get("@type") == "BreadcrumbList":
+        els = b.get("itemListElement") or []
+        if len(els) == 2:
+            leaf = els[1].get("name", "")
+ti = re.search(r"<title>(.*?)</title>", h, re.S | re.I)
+title = html.unescape(ti.group(1)).strip() if ti else ""
+head = re.split(r"\s+[|\u2013\u2014-]\s+", title)[0].strip()
+print("1" if leaf and leaf == head else "0", leaf.replace(" ", "_") or "NONE")
+R86_LEAF_PY
+)
+  set -- $LEAF
+  if [ "${1:-0}" = "1" ]; then ok "$p breadcrumb leaf matches its own title: ${2:-}"
+  else bad "$p breadcrumb leaf ${2:-NONE} does not match the start of its <title>"; fi
+done
+
 echo "SITEWIDE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1

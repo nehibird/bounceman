@@ -1,4 +1,4 @@
-<%- include('../layouts/public', { body: `
+<%- include('../layouts/public', { trustStripInBody: true, body: `
 
 <!-- Hero Section -->
 ${/* Homepage LCP = the hero video's poster; without this the browser finds it only after parsing <video>. rel=preload is legal in <body>; the layout has no head slot. */""}

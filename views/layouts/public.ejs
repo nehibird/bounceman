@@ -653,7 +653,23 @@
   <!-- Page Content -->
   <main>
   <%- body %>
+<%# R86: the trust strip and the breadcrumb are emitted here so they land on EVERY public
+    page -- measured 2026-12-30, not one of the eight non-key pages carried either.
+    index.ejs and equipment-detail.ejs already emit their own mid-page and say so with
+    trustStripInBody / breadcrumbInBody.
+    SNIFFING THE BODY STRING DOES NOT WORK AND WAS TRIED FIRST: on an equipment page
+    `body` is only the first ~16KB of the page. The rest of that view's content -- its
+    sections, trusted-by, FAQ JSON-LD, its own trust strip -- arrives through the layout's
+    `scripts` local and is emitted AFTER the footer, so body.indexOf('id="trust"') returns
+    -1 while the page plainly has one, and the layout added a second. Measured: body.length
+    15992, trust=-1, trusted-by=-1, ViewContent=-1, FAQPage=-1.
+    An explicit flag can be forgotten by a future page, so verify-sitewide.sh asserts
+    EXACTLY ONE id="trust" per public page, which catches a forgotten flag and a stray
+    double in the same assertion. %>
+  <%- (typeof trustStripInBody !== 'undefined' && trustStripInBody) ? '' : trustStrip() %>
   </main>
+  <%- ((typeof breadcrumbInBody !== 'undefined' && breadcrumbInBody) || typeof canonicalPath !== 'string')
+      ? '' : breadcrumbJsonLd(canonicalPath, typeof title === 'string' ? title : '') %>
 
   <!-- CTA Banner -->
   <% if (typeof page !== 'undefined' && page !== 'booking' && page !== 'contract') { %>
