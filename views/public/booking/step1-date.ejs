@@ -10,7 +10,7 @@
   .booking-progress .step.completed .step-num { background: var(--bm-green); color: white; }
   .booking-progress .step-line { width: 40px; height: 2px; background: #e9ecef; align-self: center; }
   .date-card { background: white; border-radius: 20px; padding: 30px; box-shadow: 0 8px 30px rgba(0,0,0,0.08); }
-  /* was width:fit-content; the calendar now sizes itself to 100% (max 308px = 7 x 44px cells), which fit-content would make circular. */
+  ${/* was width:fit-content; the calendar now sizes itself to 100% (max 308px = 7 x 44px cells), which fit-content would make circular. */""}
   .date-card-calendar { width: 100%; max-width: 308px; margin: 0 auto; }
   .dur-btn {
     padding: 16px 8px;
@@ -25,34 +25,34 @@
   }
   .dur-btn .dur-label { font-weight: 700; font-size: 15px; line-height: 1.2; }
   .dur-btn .dur-sub { font-size: 12px; opacity: 0.7; margin-top: 2px; }
-  /* Duration controls are real <button>s now (they were <div>s: unreachable by Tab, no
-     Enter/Space, no pressed state for screen readers). Show where focus is. */
+  ${/* Duration controls are real <button>s now (they were <div>s: unreachable by Tab, no
+     Enter/Space, no pressed state for screen readers). Show where focus is. */""}
   .dur-btn:focus-visible { outline: 3px solid var(--bm-orange, #E8833A); outline-offset: 2px; }
   .dur-btn:disabled { cursor: not-allowed; }
   #nativeDateInput:focus-visible { outline: 3px solid var(--bm-orange, #E8833A); outline-offset: 2px; }
-  /* The keyboard date field used to sit visibly under the calendar; on phones it read as a
+  ${/* The keyboard date field used to sit visibly under the calendar; on phones it read as a
      confusing duplicate ("Or type / choose your date"). Visually-hidden (clip pattern), NOT
      display:none / visibility:hidden -- those drop it from the accessibility tree AND tab order,
      which would undo the WCAG 2.1.1 fix (flatpickr's inline days are tabindex=-1). It stays 1px,
      focusable and announced; on :focus-within it springs into normal flow so a sighted keyboard
-     user can see what they are typing into. position:absolute needs the .date-card anchor below. */
+     user can see what they are typing into. position:absolute needs the .date-card anchor below. */""}
   .date-card { position: relative; }
   .sr-date:not(:focus-within) {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
     overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
   }
-  /* Calendar tap targets, measured on iPhone 14: day cells 39x42 (guideline 44x44) because
+  ${/* Calendar tap targets, measured on iPhone 14: day cells 39x42 (guideline 44x44) because
      flatpickr caps .flatpickr-day at max-width:39px / height:39px (layout adds 42px height on
      mobile). 7 x 44 = 308px, which is exactly the calendar's 307.875px, so the grid holds. The
-     card gutters shrink on narrow phones so the 308px calendar is not squeezed below 44px cells. */
+     card gutters shrink on narrow phones so the 308px calendar is not squeezed below 44px cells. */""}
   .date-card-calendar .flatpickr-calendar.inline { width: 100%; max-width: 308px; }
   .date-card-calendar .flatpickr-innerContainer, .date-card-calendar .flatpickr-rContainer,
   .date-card-calendar .flatpickr-days, .date-card-calendar .dayContainer { width: 100%; min-width: 0; max-width: none; }
   .date-card-calendar .flatpickr-day { max-width: none; flex-basis: 14.2857%; height: 44px; line-height: 44px; }
-  /* R62: flatpickr's own disabled colour is rgba(57,57,57,0.1) = #ebebeb on this white card,
+  ${/* R62: flatpickr's own disabled colour is rgba(57,57,57,0.1) = #ebebeb on this white card,
      which is 1.19:1 against a required 4.5:1 -- the dates you cannot book were effectively
      invisible. #6b7280 measures 4.83:1 and still reads as unavailable next to an open day,
-     and the strike-through states it without depending on colour. */
+     and the strike-through states it without depending on colour. */""}
   .date-card-calendar .flatpickr-day.flatpickr-disabled,
   .date-card-calendar .flatpickr-day.flatpickr-disabled:hover,
   .date-card-calendar .flatpickr-day.prevMonthDay.flatpickr-disabled,
@@ -61,16 +61,16 @@
     text-decoration: line-through;
     text-decoration-thickness: 1px;
   }
-  /* Month/year header: the layout gives the month select + year input min-height:44px inside
+  ${/* Month/year header: the layout gives the month select + year input min-height:44px inside
      flatpickr's fixed 34px, line-height:1 header, so the descenders were cut off at the bottom.
-     Grow the header to fit and centre its contents; arrows follow so they stay mid-header. */
+     Grow the header to fit and centre its contents; arrows follow so they stay mid-header. */""}
   .date-card-calendar .flatpickr-months .flatpickr-month,
   .date-card-calendar .flatpickr-current-month { height: 52px; }
   .date-card-calendar .flatpickr-current-month { display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1.3; }
   .date-card-calendar .flatpickr-months .flatpickr-prev-month,
   .date-card-calendar .flatpickr-months .flatpickr-next-month { height: 52px; display: flex; align-items: center; justify-content: center; padding: 0 10px; }
   @media (max-width: 420px) { .date-card { padding: 20px 8px; } }
-  /* Scroll target for the post-date-pick nudge; keeps the heading clear of the sticky header. */
+  ${/* Scroll target for the post-date-pick nudge; keeps the heading clear of the sticky header. */""}
   #durationCard { scroll-margin-top: 80px; }
   .dur-btn.selected {
     background: var(--bm-blue, #004E89) !important;
@@ -163,9 +163,9 @@
           <div class="date-card mb-4">
             <h2 style="color:var(--bm-blue);font-weight:700;" class="mb-3 h5"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-alt"/></svg>Event Date</h2>
             <div class="date-card-calendar"><div id="datePicker"></div></div>
-            <!-- Keyboard / screen-reader path. Inline flatpickr days are tabindex=-1, so Tab never
+            ${/* Keyboard / screen-reader path. Inline flatpickr days are tabindex=-1, so Tab never
                  reached the calendar and the funnel was a WCAG 2.1.1 dead end without a mouse.
-                 This real date input stays in two-way sync with the calendar. -->
+                 This real date input stays in two-way sync with the calendar. */""}
             <div class="sr-date" style="max-width:260px;margin:16px auto 0;">
               <label for="nativeDateInput" class="form-label fw-bold small mb-1">Or type / choose your date</label>
               <input type="date" id="nativeDateInput" class="form-control" aria-describedby="nativeDateMsg">
@@ -217,7 +217,7 @@
             </div>
           </div>
 
-          <!-- 2b. How many days? (multi-day only) -->
+          ${/* 2b. How many days? (multi-day only) */""}
           <div class="date-card mb-4" id="daysCard" style="display:none;">
             <h3 class="fw-bold mb-3 h6"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-week"/></svg>How Many Days?</h3>
             <p class="text-muted small mb-3">Keep it for the whole weekend or event — you'll see each unit's multi-day total on the next step.</p>
@@ -258,17 +258,17 @@
 </section>
 
 <style>
-  /* The lead-capture coupon (#bml-root) sits at z-index 99999 and was covering the
+  ${/* The lead-capture coupon (#bml-root) sits at z-index 99999 and was covering the
      modal's "Pick a different day" button. Terms the customer has to read outrank a
      $10-off popup, so the modal and its backdrop go above it — and the coupon is
-     hidden outright while the modal is open rather than left peeking around it. */
+     hidden outright while the modal is open rather than left peeking around it. */""}
   .modal-backdrop.sunday-terms-backdrop { z-index: 100000; }
   body.sunday-terms-open #bml-root { display: none !important; }
 </style>
 
-<!-- Sunday terms. Fires the moment a Sunday is picked, not at checkout: the delivery
+${/* Sunday terms. Fires the moment a Sunday is picked, not at checkout: the delivery
      window is different (usually Saturday evening) and parks are out, and a customer
-     who finds that out on the review page has already made plans around a guess. -->
+     who finds that out on the review page has already made plans around a guess. */""}
 <div class="modal fade" id="sundayModal" tabindex="-1" aria-labelledby="sundayModalLabel" aria-hidden="true" style="z-index:100010">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content" style="border:none;border-radius:16px;overflow:hidden">

@@ -23,7 +23,7 @@
       </div>
     </div>
 
-    <!-- Contract Content. Every customer-derived value in this file goes through esc(): the body embeds the typed name + delivery address, and admin "View contract" opens this page in the owner session (stored XSS -> admin takeover). white-space:pre-line keeps line breaks, esc() does not touch newlines. -->
+    ${/* Contract Content. Every customer-derived value in this file goes through esc(): the body embeds the typed name + delivery address, and admin "View contract" opens this page in the owner session (stored XSS -> admin takeover). white-space:pre-line keeps line breaks, esc() does not touch newlines. */""}
     <div class="bg-white rounded-4 shadow-sm mb-4">
       <div class="p-4" style="border-bottom:1px solid #eee">
         <h5 style="color:var(--bm-blue);font-weight:700;margin:0"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-scroll"/></svg>Terms & Conditions</h5>

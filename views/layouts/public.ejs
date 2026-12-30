@@ -153,40 +153,40 @@
   <link href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" rel="stylesheet">
   <% } %>
   <style>
-    /* Prevent small (Bootstrap gutter) horizontal overflow on mobile — no page should scroll sideways.
+    <%# Prevent small (Bootstrap gutter) horizontal overflow on mobile — no page should scroll sideways.
        "clip", NOT "hidden": overflow-x:hidden on html/body makes <body> a scroll container, and every
        position:sticky descendant (site header, step-4 price card, step-1 summary) then sticks to that
        never-scrolling box and silently scrolls away with the page. "clip" crops the same overflow
        without creating a scroll container. (Nothing here relied on scrollability: no JS reads
-       body.scrollLeft and the only horizontal scrollers are their own overflow-x:auto strips.) */
+       body.scrollLeft and the only horizontal scrollers are their own overflow-x:auto strips.) %>
     html, body { overflow-x: clip; max-width: 100%; }
     :root {
       --bm-orange: <%= settings.primary_color || '#FF6B35' %>;
       --bm-blue: <%= settings.secondary_color || '#004E89' %>;
       --bm-yellow: #FFD166;
-      /* R23. #059669 was 3.77:1 as text on white AND 3.77:1 as a fill under white
+      <%# R23. #059669 was 3.77:1 as text on white AND 3.77:1 as a fill under white
          text -- 25 of the site's 43 contrast failures, in both directions. One step
-         darker fixes both: #047857 is 5.48:1 either way, 5.24:1 on the cream band. */
+         darker fixes both: #047857 is 5.48:1 either way, 5.24:1 on the cream band. %>
       --bm-green: #047857;
       --bm-pink: #EF476F;
       --bm-purple: #7B2D8E;
       --bm-light-bg: #FFF9F0;
       --bm-ink: #1c1530;
-      /* PRICE TEXT on light surfaces. Measured: --bm-orange #d77c42 text is 2.91:1 on the #f8f9fa tier card (3.07:1 on white) at 24px bold - fails 4.5:1.
-         #b84a12 = 4.95:1 on #f8f9fa, 5.22:1 on white, 4.98:1 on --bm-light-bg. Use ONLY for text; fills/buttons keep the bright --bm-orange. */
+      <%# PRICE TEXT on light surfaces. Measured: --bm-orange #d77c42 text is 2.91:1 on the #f8f9fa tier card (3.07:1 on white) at 24px bold - fails 4.5:1.
+         #b84a12 = 4.95:1 on #f8f9fa, 5.22:1 on white, 4.98:1 on --bm-light-bg. Use ONLY for text; fills/buttons keep the bright --bm-orange. %>
       --bm-orange-text: #b84a12;
-      /* Muted text that still passes. #6c757d (Bootstrap's own) is 4.48:1 on the cream
+      <%# Muted text that still passes. #6c757d (Bootstrap's own) is 4.48:1 on the cream
          band and #888 is 3.54:1 on white -- both just under. #5c636a is 5.82:1 on cream,
          6.09:1 on white. The softer one is for text that must read as NOT YET (the
-         future steps in the booking stepper): #6b7280, 4.62:1 on cream. */
+         future steps in the booking stepper): #6b7280, 4.62:1 on cream. %>
       --bm-muted: #5c636a;
       --bm-muted-soft: #6b7280;
       --bm-gradient: linear-gradient(135deg, var(--bm-orange) 0%, #ee5626 100%);
       --bm-gradient-cool: linear-gradient(140deg, #17123a 0%, #2a1c5e 52%, #3c2270 100%);
-      /* Make Bootstrap utility classes inherit the brand palette instead of framework defaults */
+      <%# Make Bootstrap utility classes inherit the brand palette instead of framework defaults %>
       --bs-primary: #004E89; --bs-primary-rgb: 0,78,137;
-      /* Bootstrap's default link blue was 4.29:1 on the cream band and belongs to no
-         palette this business owns. Links take the brand orange's TEXT value. */
+      <%# Bootstrap's default link blue was 4.29:1 on the cream band and belongs to no
+         palette this business owns. Links take the brand orange's TEXT value. %>
       --bs-link-color: #b84a12; --bs-link-color-rgb: 184,74,18;
       --bs-link-hover-color: #a4400f;
       --bs-success: #047857; --bs-success-rgb: 4,120,87;
@@ -198,7 +198,7 @@
       background: var(--bm-light-bg); margin: 0;
     }
     h1, h2, h3, h4, h5, h6 { font-family: 'Poppins', sans-serif; font-weight: 700; }
-    /* Negative tracking only reads intentional on large display type, not every heading */
+    <%# Negative tracking only reads intentional on large display type, not every heading %>
     .hero-section h1, .section-title h2, .cta-banner h2 { letter-spacing: -0.02em; }
 
     /* === TOP BAR === */
@@ -223,7 +223,7 @@
       position: relative; transition: color 0.3s;
     }
     .main-header .nav-link:hover, .main-header .nav-link.active {
-      /* 3.06:1 as the bright orange. The underline below keeps it; the word does not. */
+      <%# 3.06:1 as the bright orange. The underline below keeps it; the word does not. %>
       color: var(--bm-orange-text) !important;
     }
     .main-header .nav-link.active::after {
@@ -242,18 +242,18 @@
       box-shadow: 0 8px 25px rgba(255,107,53,0.4);
       color: var(--bm-ink) !important;
     }
-    /* Brand the outline buttons so they stop rendering Bootstrap default blue */
+    <%# Brand the outline buttons so they stop rendering Bootstrap default blue %>
     .btn-outline-primary { color: var(--bm-blue); border-color: var(--bm-blue); }
     .btn-outline-primary:hover, .btn-outline-primary:focus { background: var(--bm-blue); border-color: var(--bm-blue); color: #fff; }
-    /* Bootstrap bakes #6c757d into this component rather than reading --bs-secondary.
-       4.48:1 on the cream band -- under by two hundredths, across every category pill. */
+    <%# Bootstrap bakes #6c757d into this component rather than reading --bs-secondary.
+       4.48:1 on the cream band -- under by two hundredths, across every category pill. %>
     .btn-outline-secondary { --bs-btn-color: var(--bm-muted); --bs-btn-border-color: var(--bm-muted);
       --bs-btn-hover-bg: var(--bm-muted); --bs-btn-hover-border-color: var(--bm-muted); }
-    /* Keyboard focus ring. Gold (#FFD166) was only 1.44:1 on white and 2.1-2.4:1 on the orange gradient -
+    <%# Keyboard focus ring. Gold (#FFD166) was only 1.44:1 on white and 2.1-2.4:1 on the orange gradient -
        effectively invisible. No single colour reaches 3:1 on white, orange AND the dark indigo hero, so this
        is a two-tone ring: ink outline (17.5:1 on white, 5.0-5.7:1 on the orange) separated from the element
        by a white band + white outer halo (the white band is 12:1 vs the indigo hero), so it stays visible
-       on every background. outline paints above box-shadow, so the shadows form the white gap/halo. */
+       on every background. outline paints above box-shadow, so the shadows form the white gap/halo. %>
     a:focus-visible, button:focus-visible, .btn:focus-visible, .equipment-card-link:focus-visible {
       outline: 3px solid var(--bm-ink); outline-offset: 2px;
       box-shadow: 0 0 0 2px #fff, 0 0 0 7px #fff;
@@ -281,7 +281,7 @@
       position: absolute; inset: 0; width: 100%; height: 100%;
       object-fit: cover; object-position: center center; z-index: 0;
     }
-    /* Light left wash only — keep the video bright; legibility comes from text-shadow */
+    <%# Light left wash only — keep the video bright; legibility comes from text-shadow %>
     .hero-overlay {
       position: absolute; inset: 0; z-index: 1; pointer-events: none;
       background: linear-gradient(90deg, rgba(15,11,40,0.55) 0%, rgba(15,11,40,0.24) 26%, rgba(15,11,40,0) 48%);
@@ -292,15 +292,15 @@
       background: rgba(0,0,0,0.5); color: #fff; font-weight: 600; font-size: 12px;
       padding: 6px 12px; border-radius: 8px;
     }
-    /* R50: the poster is painted by CSS at EVERY width, not only on phones.
+    <%# R50: the poster is painted by CSS at EVERY width, not only on phones.
        It used to be a mobile-only rule, so desktop waited for <video poster> to decode.
        Now it is the hero's background everywhere and the video layers over it, which
-       also means the phone has a painted hero with ZERO video bytes. */
+       also means the phone has a painted hero with ZERO video bytes. %>
     .hero-section { background-image: url('/assets/video/hero-poster-wide.733b5595.jpg'); background-size: cover; background-position: center; }
     @media (max-width: 767px) {
-      /* Belt and braces. The <video> is no longer even in the DOM below 768px (it is
+      <%# Belt and braces. The <video> is no longer even in the DOM below 768px (it is
          injected from a <template> by the script in index.ejs), but if that script is
-         ever removed this rule still hides it rather than showing an unstyled player. */
+         ever removed this rule still hides it rather than showing an unstyled player. %>
       .hero-bg-video, .hero-video-badge { display: none; }
     }
     .hero-section::before {
@@ -342,7 +342,7 @@
       background-size: 100% 100%; opacity: 0.85;
     }
     .hero-section p { font-size: 20px; color: rgba(255,255,255,0.95); max-width: 520px; text-shadow: 0 1px 6px rgba(0,0,0,0.65); }
-    /* Balanced CTA scale — primary clearly the largest, secondary recessive but legible */
+    <%# Balanced CTA scale — primary clearly the largest, secondary recessive but legible %>
     .hero-section .btn-book-now { font-size: 17px; padding: 14px 30px; }
     .hero-section .btn-outline-light { border-color: rgba(255,255,255,0.5); color: rgba(255,255,255,0.85); font-size: 16px; padding: 13px 26px; }
     .hero-section .btn-outline-light:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.7); color: #fff; }
@@ -389,7 +389,7 @@
       padding: 4px 12px; border-radius: 20px; font-size: 12px;
     }
 
-    /* === FUN SHAPES (from KidsCamp) === */
+    <%# === FUN SHAPES (from KidsCamp) === %>
     .fun-bg {
       position: relative;
     }
@@ -403,7 +403,7 @@
     .fun-bg .shape-2 { width: 150px; height: 150px; background: var(--bm-pink); bottom: 15%; left: 3%; }
     .fun-bg .shape-3 { width: 100px; height: 100px; background: var(--bm-yellow); top: 40%; left: 10%; }
 
-    /* === HOW IT WORKS (from Entox) === */
+    <%# === HOW IT WORKS (from Entox) === %>
     .how-it-works-step {
       text-align: center; padding: 30px;
     }
@@ -430,7 +430,7 @@
 
     /* === CTA BANNER === */
     .cta-banner {
-      background: var(--bm-gradient); padding: 60px 0; color: var(--bm-ink); /* white was 3.07-3.50:1 on the orange; ink is 5.0-5.71:1 (WCAG AA body text needs 4.5) */ text-align: center;
+      background: var(--bm-gradient); padding: 60px 0; color: var(--bm-ink); <%# white was 3.07-3.50:1 on the orange; ink is 5.0-5.71:1 (WCAG AA body text needs 4.5) %> text-align: center;
     }
     .cta-banner h2 { font-size: 36px; font-weight: 700; margin-bottom: 15px; }
     .cta-banner .btn-cta {
@@ -518,7 +518,7 @@
       .how-it-works-step h3, .how-it-works-step h4 { font-size: 16px; }
       .how-it-works-step p { font-size: 14px; }
 
-      /* === FLATPICKR DATE-PICKER TAP TARGETS (booking step 1) === */
+      <%# === FLATPICKR DATE-PICKER TAP TARGETS (booking step 1) === %>
       .flatpickr-monthDropdown-months { min-height: 44px; font-size: 16px; }
       .flatpickr-current-month .numInputWrapper,
       .flatpickr-current-month input.cur-year { min-height: 44px; font-size: 16px; }
@@ -552,14 +552,14 @@
       /* === BOOK NOW BUTTON === */
       .btn-book-now { padding: 12px 24px; font-size: 14px; }
 
-      /* === TOUCH TARGETS (44px minimum) === */
+      <%# === TOUCH TARGETS (44px minimum) === %>
       .btn, .nav-link, a.btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
       .form-control, .form-select { min-height: 44px; font-size: 16px; }
       .form-check { min-height: 44px; display: flex; align-items: center; }
       .form-check-input { width: 22px; height: 22px; }
       .navbar-toggler { min-height: 44px; min-width: 44px; }
 
-      /* === CATEGORY FILTER PILLS (horizontal scroll) === */
+      <%# === CATEGORY FILTER PILLS (horizontal scroll) === %>
       .text-center.mb-4:has(.rounded-pill), #categoryFilters {
         display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch;
         gap: 8px; padding: 4px 0 12px; justify-content: flex-start; text-align: left;
@@ -568,7 +568,7 @@
       .text-center.mb-4:has(.rounded-pill)::-webkit-scrollbar, #categoryFilters::-webkit-scrollbar { display: none; }
       .text-center.mb-4 .rounded-pill, #categoryFilters .filter-pill { white-space: nowrap; flex-shrink: 0; }
 
-      /* === PAGE HERO SECTIONS (FAQ, Contact, etc.) === */
+      <%# === PAGE HERO SECTIONS (FAQ, Contact, etc.) === %>
       .hero-section[style*="padding:60px"] { padding: 40px 0 !important; }
 
       /* === SERVICE AREA PILLS === */
@@ -591,9 +591,9 @@
 <body>
 <%- include('../partials/icon-sprite-public') %>
 <style>
-  /* The customer site drew about a hundred small shapes by downloading ~70KB of
+  <%# The customer site drew about a hundred small shapes by downloading ~70KB of
      stylesheet and two webfonts. Same shapes, same Font Awesome release, inlined once
-     as <symbol> definitions. */
+     as <symbol> definitions. %>
   .bm-i { width: 1em; height: 1em; fill: currentColor; vertical-align: -0.125em; flex-shrink: 0; }
   .bm-i-xs { width: .75em; height: .75em; }
   .bm-i-sm { width: .875em; height: .875em; }
@@ -611,13 +611,13 @@
   <div class="top-bar d-none d-md-block">
     <div class="container d-flex justify-content-between">
       <span>
-        <!-- R69: credentials before the service area. Every leading listing carries them in
+        <%# R69: credentials before the service area. Every leading listing carries them in
              the page header -- Brian's reads "Family owned, over 18 years - Licensed and
              insured" on every page, and ours opened with a nav menu. The whole top bar is
              already d-none d-md-block; the credentials carry d-none d-lg-inline on top of
              that, because at 768-991px this flex row is tight once the phone and email sit
              opposite it, and an overflowing row is worse than a credential appearing one
-             breakpoint later. The text is in the fetched HTML either way. -->
+             breakpoint later. The text is in the fetched HTML either way. %>
         <span class="d-none d-lg-inline">Family owned in Tonkawa &middot; Registered &amp; insured &middot; </span><svg class="bm-i me-2" aria-hidden="true"><use href="#i-map-marker-alt"/></svg>Serving Tonkawa, Ponca City, Stillwater & surrounding areas</span>
       <div>
         <% if (settings.company_phone) { %>
@@ -725,12 +725,12 @@
         &nbsp;·&nbsp; <a href="/terms" style="color:inherit;text-decoration:underline">Terms &amp; Conditions</a>
         &nbsp;·&nbsp; <a href="/data-deletion" style="color:inherit;text-decoration:underline">Data Deletion</a>
 
-        <!-- R20. opacity:0.8 used to sit on this block. .footer-bottom is already
+        <%# R20. opacity:0.8 used to sit on this block. .footer-bottom is already
              rgba(255,255,255,0.5) on the dark footer, which composites to 5.04:1 -- fine
              on its own -- and the extra 0.8 took it to 3.74:1, under AA for 13px text.
              Removing the opacity is the whole fix: no new colour is invented, and this
              block now reads at exactly the same contrast as the copyright line above it,
-             which it always should have. -->
+             which it always should have. %>
         <div class="powered-by" style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.10);font-size:13px">
           This website is powered by <a href="https://birdherd.media/?utm_source=bouncemanrentals&amp;utm_medium=footer&amp;utm_campaign=powered_by" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Bird Herd Media</a>.
           Want one like it? <a href="https://birdherd.media/?utm_source=bouncemanrentals&amp;utm_medium=footer&amp;utm_campaign=powered_by#quote" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Request a quote</a>.
@@ -795,9 +795,9 @@ document.getElementById("toast-container").addEventListener("click", function(e)
   });
 })();
 </script>
-<!-- ===== Lead-capture coupon popup ($10 off -> text -> Sarah) ===== -->
+<%# ===== Lead-capture coupon popup ($10 off -> text -> Sarah) ===== %>
 <% if (!(typeof isBookingFlow !== 'undefined' && isBookingFlow)) { %>
-<!-- Backdrop: tap-outside-to-close. Before this the popup had none, so on a phone the only way out was a 26px X. -->
+<%# Backdrop: tap-outside-to-close. Before this the popup had none, so on a phone the only way out was a 26px X. %>
 <div id="bml-bd" style="display:none"></div>
 <div id="bml-root" style="display:none" role="dialog" aria-modal="true" aria-label="Get $10 off your rental">
   <button class="bml-x" id="bml-x" type="button" aria-label="Close">&times;</button>
@@ -833,45 +833,45 @@ document.getElementById("toast-container").addEventListener("click", function(e)
   </div>
 </div>
 <style>
-/* The teaser IS the die-cut - no card behind it. Steps 2 and 3 are a form and a
+<%# The teaser IS the die-cut - no card behind it. Steps 2 and 3 are a form and a
    confirmation, which cannot live on a silhouette, so the shell becomes a real white
-   card the moment the form opens (.bml-boxed, added in showForm). */
+   card the moment the form opens (.bml-boxed, added in showForm). %>
 #bml-bd{position:fixed;top:0;right:0;bottom:0;left:0;z-index:99998;background:rgba(10,20,40,.5)}
 #bml-root{position:fixed;left:20px;bottom:20px;z-index:99999;width:340px;max-width:calc(100vw - 32px);background:none;border-radius:0;box-shadow:none;overflow:visible;font-family:inherit;animation:bmlIn .4s cubic-bezier(.18,.89,.32,1.28)}
 #bml-root.bml-boxed{background:#fff;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden}
 @keyframes bmlIn{from{transform:translateY(40px) scale(.9);opacity:0}to{transform:none;opacity:1}}
 .bml-x{position:absolute;top:5.5%;right:7%;z-index:3;background:rgba(15,30,60,.62);color:#fff;border:none;width:44px;height:44px;border-radius:50%;font-size:28px;line-height:1;cursor:pointer}
-/* 44x44 = minimum touch target. Measured 26x26 on a real phone: too small to hit reliably, and it was the only way out. */
+<%# 44x44 = minimum touch target. Measured 26x26 on a real phone: too small to hit reliably, and it was the only way out. %>
 #bml-root.bml-boxed .bml-x{top:6px;right:6px;width:44px;height:44px;font-size:28px;background:rgba(0,0,0,.3)}
 .bml-x:hover{background:rgba(0,0,0,.35)}
 .bml-step{padding:26px 22px 22px;text-align:center}
-/* Artwork carries its own white copy panel, so the teaser itself is just the image. */
+<%# Artwork carries its own white copy panel, so the teaser itself is just the image. %>
 #bml-teaser{padding:0;text-align:center}
 .bml-art{position:relative;line-height:0;container-type:inline-size}
-/* box-shadow would draw a rectangle's shadow; drop-shadow follows the die-cut. */
+<%# box-shadow would draw a rectangle's shadow; drop-shadow follows the die-cut. %>
 .bml-art>img{width:100%;height:auto;display:block;filter:drop-shadow(0 10px 18px rgba(0,0,0,.38)) drop-shadow(0 2px 4px rgba(0,0,0,.2))}
-/* Panel measured off popup-art-v2: x 11.62% / y 53.91% / 76.46% wide / 30.60% tall.
-   Keep in sync if the artwork changes. */
+<%# Panel measured off popup-art-v2: x 11.62% / y 53.91% / 76.46% wide / 30.60% tall.
+   Keep in sync if the artwork changes. %>
 .bml-artcopy{position:absolute;left:11.62%;top:53.91%;width:76.46%;height:30.60%;padding:0 5%;box-sizing:border-box;
   display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-/* px first as the fallback, then cqw so the copy tracks the panel when the popup goes
-   full-width on mobile. Fixed px under-sizes it there. */
+<%# px first as the fallback, then cqw so the copy tracks the panel when the popup goes
+   full-width on mobile. Fixed px under-sizes it there. %>
 .bml-burst{font-weight:900;color:#e8622a;letter-spacing:-1px;line-height:.85;font-size:34px;font-size:10cqw}
 .bml-burst span{display:block;color:#123a6b;letter-spacing:4px;margin-top:1px;font-size:14px;font-size:4.1cqw}
 .bml-psub{color:#41536b;font-weight:600;margin:5px 0 0;line-height:1.25;font-size:10.5px;font-size:3.05cqw}
 .bml-cta{display:inline-block;background:var(--bm-blue,#1a73c7);color:#fff;font-weight:800;font-size:18px;text-transform:uppercase;letter-spacing:.5px;border:none;border-radius:999px;padding:13px 30px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.18);transition:transform .1s}
 .bml-cta:hover{transform:translateY(-1px)}
 .bml-cta:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
-/* --bm-blue is the brand NAVY (#1a212d) and reads as a black slab here, so the teaser's
+<%# --bm-blue is the brand NAVY (#1a212d) and reads as a black slab here, so the teaser's
    button takes the blue of the artwork's own panel border. Sized in cqw to fit the panel.
-   The form's submit button keeps the site default. */
+   The form's submit button keeps the site default. %>
 #bml-teaser .bml-cta{background:#0948c2;margin-top:7px;padding:9px 22px;padding:2.6cqw 6.5cqw;font-size:13px;font-size:3.9cqw;box-shadow:0 3px 0 rgba(0,0,0,.22)}
 #bml-teaser .bml-cta:hover{background:#0a52dd}
-/* Only step 3's confirmation copy uses this now - the teaser's sub is .bml-psub. */
+<%# Only step 3's confirmation copy uses this now - the teaser's sub is .bml-psub. %>
 .bml-sub{font-size:13.5px;color:#4a5b6b;margin:10px 4px 4px;line-height:1.4}
 .bml-fh{font-weight:800;font-size:18px;color:#222;margin:2px 6px 14px}
 .bml-in{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;padding:12px 14px;border:1.5px solid #e0e0e0;border-radius:12px;font-size:16px;background:#f7f7f8}
-/* 16px: iOS Safari zooms the whole page on focus of any input below 16px (they were 15px). */
+<%# 16px: iOS Safari zooms the whole page on focus of any input below 16px (they were 15px). %>
 .bml-in:focus{outline:none;border-color:var(--bm-orange,#f68b1e);background:#fff}
 .bml-chk{display:flex;gap:8px;text-align:left;font-size:11.5px;color:#666;line-height:1.35;margin:2px 2px 14px;cursor:pointer}
 .bml-chk input{margin-top:2px;flex:none}

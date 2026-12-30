@@ -1,10 +1,10 @@
 <%- include('../layouts/public', { body: `
 
 <!-- Hero Section -->
-<!-- Homepage LCP = the hero video's poster; without this the browser finds it only after parsing <video>. rel=preload is legal in <body>; the layout has no head slot. -->
+${/* Homepage LCP = the hero video's poster; without this the browser finds it only after parsing <video>. rel=preload is legal in <body>; the layout has no head slot. */""}
 <link rel="preload" as="image" href="/assets/video/hero-poster-wide.733b5595.jpg" fetchpriority="high">
 <section class="hero-section">
-  <!-- R50: THE PHONE USED TO DOWNLOAD 856 KB OF VIDEO IT NEVER SHOWED.
+  ${/* R50: THE PHONE USED TO DOWNLOAD 856 KB OF VIDEO IT NEVER SHOWED.
        The CSS hid this element below 768px with display:none -- which does NOT stop a
        <video autoplay> from fetching, and autoplay overrides preload="metadata". Measured
        at 412px (the Moto G Power profile the bestbouncebiz lab test uses): 856 KB of
@@ -13,7 +13,7 @@
        <template> content is INERT -- no poster, no <source>, nothing fetched -- so the
        bytes are not merely deferred on a phone, they are never requested. Desktop gets the
        video injected below. The poster itself is a CSS background at every width now, so
-       the hero paints the same either way. -->
+       the hero paints the same either way. */""}
   <template id="bm-hero-video">
     <video class="hero-bg-video" autoplay muted loop playsinline preload="metadata" poster="/assets/video/hero-poster-wide.733b5595.jpg" aria-hidden="true">
       <source src="/assets/video/hero-setup-wide.4cd27abd.webm" type="video/webm">
@@ -41,8 +41,8 @@
         <h1>Bounce House &amp; Water Slide Rentals in <span>Tonkawa &amp; Kay County, OK</span></h1>
         <p class="hero-tagline" style="font-size:1.3rem;font-weight:700;color:#fff;margin:0 0 .5rem;text-shadow:0 2px 8px rgba(0,0,0,.35)">Kay County's Bounce Man — family owned, family fun</p>
         <p>Bounce houses, water slides, and party equipment rental for Tonkawa, Ponca City, Stillwater, and surrounding Oklahoma areas.</p>
-        <!-- S2: "concrete facts up front". The rubric rewards a real figure in the
-             first screen; this range is the one already published on /faq. -->
+        ${/* S2: "concrete facts up front". The rubric rewards a real figure in the
+             first screen; this range is the one already published on /faq. */""}
         <p style="color:#fff;font-weight:600;margin:0 0 .25rem;text-shadow:0 2px 8px rgba(0,0,0,.35)">Rentals start at $125 for 4 hours, with free delivery and setup across Kay County. A $50 deposit holds your date.</p>
         <div class="mt-3">
           <span style="display:inline-flex;align-items:center;gap:9px;background:#047857;color:#fff;font-weight:700;font-size:15px;padding:9px 20px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.18)">
@@ -78,8 +78,8 @@
 </script>
 
 
-<!-- S2: page-level structured data. The homepage had none of its own and it carries
-     85% of the website score. FAQPage + ItemList + OfferCatalog + GeoCircle. -->
+${/* S2: page-level structured data. The homepage had none of its own and it carries
+     85% of the website score. FAQPage + ItemList + OfferCatalog + GeoCircle. */""}
 ${faqJsonLd(homeFaqQa())}
 ${homeDiscoveryJsonLd()}
 
@@ -169,9 +169,9 @@ ${featured.length > 0 ? featured.map((item, idx) => `
 <!-- Social Proof: Reviews -->
 <section style="background:#f8f9fa;padding:60px 0">
   <div class="container text-center">
-    <!-- R71: the aggregate belongs in the heading, where Brazos puts it. The count stays
+    ${/* R71: the aggregate belongs in the heading, where Brazos puts it. The count stays
          in the line below rather than being moved, so both the average and the total
-         are stated. Both read from getReviewStats(), never typed. -->
+         are stated. Both read from getReviewStats(), never typed. */""}
     <h2 style="color:var(--bm-blue);font-weight:800;font-family:'Poppins',sans-serif">What Parents Are Saying${(function () {
       try {
         var rs = getReviewStats();
@@ -210,8 +210,8 @@ ${featured.length > 0 ? featured.map((item, idx) => `
   </div>
 </section>
 
-<!-- Rentals by occasion. Added because /wedding-soft-play-rental had zero inbound links from anywhere, and December-March
-     looked closed: indoor rentals run year-round, and these are the pages that sell them. -->
+${/* Rentals by occasion. Added because /wedding-soft-play-rental had zero inbound links from anywhere, and December-March
+     looked closed: indoor rentals run year-round, and these are the pages that sell them. */""}
 <section class="py-5" style="background:white">
   <div class="container py-3 text-center">
     <div class="section-title">
@@ -230,11 +230,11 @@ ${featured.length > 0 ? featured.map((item, idx) => `
   </div>
 </section>
 
-<!-- R72: the full fleet with prices, and the age-band chooser. Both generated from the
+${/* R72: the full fleet with prices, and the age-band chooser. Both generated from the
      live equipment table -- the same rows homeDiscoveryJsonLd() already emits as invisible
      OfferCatalog JSON-LD. "Featured Rentals" above shows only 9 of the 17 available units, so
      this is the first place the whole fleet and its prices appear on the page at all, and it
-     gives /packages its first inbound link from the homepage. -->
+     gives /packages its first inbound link from the homepage. */""}
 ${homePriceTable()}
 ${homeChooser()}
 
@@ -247,7 +247,7 @@ ${homeChooser()}
       <h2>Free Delivery Across Kay County</h2>
       <p>And beyond — serving Oklahoma communities near and far</p>
     </div>
-    <!-- Each town pill links to its landing page (these were plain text, which left Newkirk, Enid and Perry with zero inbound links). Kaw City has no page of its own, so it goes to /delivery. -->
+    ${/* Each town pill links to its landing page (these were plain text, which left Newkirk, Enid and Perry with zero inbound links). Kaw City has no page of its own, so it goes to /delivery. */""}
     <div class="row g-3 justify-content-center">
       <div class="col-auto"><a href="/bounce-house-rental-tonkawa-ok" class="bg-white rounded-pill px-4 py-2 shadow-sm d-inline-block" style="text-decoration:none;color:inherit"><strong>Tonkawa</strong> <span class="badge bg-success">FREE</span></a></div>
       <div class="col-auto"><a href="/bounce-house-rental-ponca-city-ok" class="bg-white rounded-pill px-4 py-2 shadow-sm d-inline-block" style="text-decoration:none;color:inherit"><strong>Ponca City</strong> <span class="badge bg-success">FREE</span></a></div>
@@ -264,20 +264,20 @@ ${homeChooser()}
   </div>
 </section>
 
-<!-- R66: the homepage FAQ, visible. Placed HERE rather than beside its JSON-LD under the
+${/* R66: the homepage FAQ, visible. Placed HERE rather than beside its JSON-LD under the
      hero, for the same reason the trust block below was moved down on 2026-12-01: five
      stacked Q&As immediately under the hero is a wall of text that pushes the rental grid
-     off the first screen. The schema stays where it was. -->
+     off the first screen. The schema stays where it was. */""}
 ${faqSection(homeFaqQa(), { heading: 'Bounce house rental questions, answered' })}
 
-<!-- Trust block (S1). MOVED DOWN 2026-12-01 on Nehemiah's call -- it read as a wall of
+${/* Trust block (S1). MOVED DOWN 2026-12-01 on Nehemiah's call -- it read as a wall of
      policy numbers immediately under the hero. Every fact is unchanged and still on the
-     page (and in llms.txt and the JSON-LD); only its position moved. -->
+     page (and in llms.txt and the JSON-LD); only its position moved. */""}
 ${trustedBy()}
 
 ${trustStrip()}
 
-<!-- /bounceintobiz had no inbound links. It is a conference demo of the platform, not a rental page, so it gets a quiet line at the very bottom rather than a spot in the customer funnel. -->
+${/* /bounceintobiz had no inbound links. It is a conference demo of the platform, not a rental page, so it gets a quiet line at the very bottom rather than a spot in the customer funnel. */""}
 <p class="text-center text-muted small py-3 mb-0">This booking site is a custom platform. <a href="/bounceintobiz">See how it works</a>.</p>
 
 `, scripts: '' }) %>

@@ -22,10 +22,10 @@
   <div class="container">
 
     <div class="confirm-hero">
-      <!-- The route (routes/booking.js) passes depositPaid = true only for a genuinely paid deposit.
+      ${/* The route (routes/booking.js) passes depositPaid = true only for a genuinely paid deposit.
            This page used to say "Booking Confirmed!" unconditionally, so a customer who could not pay sat
            for days believing she was booked. Unpaid => say plainly it is NOT confirmed and how to pay.
-           (Template-literal rules: no raw backticks or stray dollar-brace in this copy.) -->
+           (Template-literal rules: no raw backticks or stray dollar-brace in this copy.) */""}
       ${locals.depositPaid ? `
       <div class="confirm-icon">
         <svg class="bm-i" aria-hidden="true"><use href="#i-check"/></svg>

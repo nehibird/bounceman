@@ -165,12 +165,12 @@ ${(function() {
       <div class="col-lg-5">
         <span class="badge-category mb-3 d-inline-block">${(item.category || '').replace(/[-_]/g, ' ')}</span>${(item.category === 'water_slides' || item.category === 'water-slides' || item.category === 'combo_units' || item.category === 'combo-units' || (item.price_wet !== null && item.price_wet !== undefined && item.price_wet !== '')) ? ' <span style="background:#2563eb;color:white;font-weight:600;padding:4px 12px;border-radius:20px;font-size:12px;display:inline-block;margin-bottom:12px"><svg class="bm-i me-1" aria-hidden="true"><use href="#i-tint"/></svg>Wet / Dry</span>' : ''}
         <h1 style="color:var(--bm-blue);font-size:32px;font-weight:700;margin-bottom:12px">${item.name}</h1>
-        <!-- R69: a real figure in the first 45 words. Brazos leads with "5.0 on Google -
+        ${/* R69: a real figure in the first 45 words. Brazos leads with "5.0 on Google -
              279 reviews"; ours led with a nav menu. The count MUST come from
              getReviewStats() and NOT the reviews array this route also passes -- that query
              is per-unit and LIMIT 5, so it would render "5.0 from 5" and understate the
              real 49. Stars are aria-hidden with the rating as text beside them, so a screen
-             reader hears "5.0 average from N reviews", not five star glyphs. -->
+             reader hears "5.0 average from N reviews", not five star glyphs. */""}
         ${(function () {
           var rs = getReviewStats();
           if (!rs || !rs.count) return '';
@@ -185,8 +185,8 @@ ${(function() {
         <p class="text-muted" style="font-size:16px;line-height:1.6">${item.short_description || ''}</p>
 
         <style>.price-tier-card:hover{border-color:var(--bm-orange)!important;box-shadow:0 4px 15px rgba(255,107,53,0.2)}.price-tier-popular:hover{box-shadow:0 4px 15px rgba(0,78,137,0.3)}</style>
-        <!-- Price TEXT uses --bm-orange-text (#b84a12). Measured on the #f8f9fa tier card: #d77c42 = 2.91:1 at 24px bold, the grey #888 "4 HOURS" label = 3.36:1 at 12px, #aaa "per extra day" = 2.20:1.
-             After: #b84a12 = 4.95:1, #5f6672 labels = 5.49:1. Bright orange stays on fills/borders/icons. -->
+        ${/* Price TEXT uses --bm-orange-text (#b84a12). Measured on the #f8f9fa tier card: #d77c42 = 2.91:1 at 24px bold, the grey #888 "4 HOURS" label = 3.36:1 at 12px, #aaa "per extra day" = 2.20:1.
+             After: #b84a12 = 4.95:1, #5f6672 labels = 5.49:1. Bright orange stays on fills/borders/icons. */""}
         <!-- Price Tiers -->
         <div class="row g-3 mb-3">
           ${item.full_day_only ? '' : `
@@ -249,8 +249,8 @@ ${(function() {
           </div>
         </div>
 
-        <!-- Delivery cost, visible next to the price. Steps 1-2 never show it (ZIP check only exists on step 3), and "FREE delivery in Kay County" on cards reads as free everywhere.
-             Figures = live delivery_zones: Kay County + Local $0, Zone 2 $60, Zone 3 $95 (beyond that is quoted by distance, so "from $60" is the honest floor). Add-ons ride with a unit, so no line there. -->
+        ${/* Delivery cost, visible next to the price. Steps 1-2 never show it (ZIP check only exists on step 3), and "FREE delivery in Kay County" on cards reads as free everywhere.
+             Figures = live delivery_zones: Kay County + Local $0, Zone 2 $60, Zone 3 $95 (beyond that is quoted by distance, so "from $60" is the honest floor). Add-ons ride with a unit, so no line there. */""}
         ${item.category === 'add_ons' ? '' : `<p class="small mb-4" style="color:#4a4f57"><svg class="bm-i me-1" style="color:var(--bm-orange-text,#b84a12)" aria-hidden="true"><use href="#i-truck"/></svg>Delivery is <strong>free in Kay County</strong>; from $60 beyond it. <a href="/delivery" style="color:var(--bm-blue)">See delivery costs</a></p>`}
 
         <!-- Book This Item -->
@@ -426,23 +426,23 @@ ${(function() {
     });
   })();
 </script>
-<!-- S3: the inline date check, asking about THIS unit so the answer is precise -->
+${/* S3: the inline date check, asking about THIS unit so the answer is precise */""}
 ${dateCheck({ equipmentId: item.id, label: "Is the " + bareName(item) + " free on your date?" })}
-<!-- S2: per-unit FAQPage, figures built from this unit's own stored prices -->
-<!-- R71: all 49 approved reviews have booking_id = NULL, so the per-unit query above returns
+${/* S2: per-unit FAQPage, figures built from this unit's own stored prices */""}
+${/* R71: all 49 approved reviews have booking_id = NULL, so the per-unit query above returns
      0 for every unit and the "Customer Reviews" block has never rendered on any unit page.
      Show the business-wide reviews instead, LABELLED as such. Not added to the Product
-     JSON-LD: business reviews as product ratings is structured-data misuse. -->
+     JSON-LD: business reviews as product ratings is structured-data misuse. */""}
 ${reviews.length === 0 ? siteReviewSection({ limit: 4 }) : ''}
 ${faqJsonLd(unitFaqQa(item))}
-<!-- R66: the same answers, now VISIBLE. The schema line above stays -- the page carries both
-     halves, which is what Google's FAQPage guidance actually requires. -->
+${/* R66: the same answers, now VISIBLE. The schema line above stays -- the page carries both
+     halves, which is what Google's FAQPage guidance actually requires. */""}
 ${faqSection(unitFaqQa(item), { heading: 'Renting the ' + bareName(item) + ' \u2014 common questions' })}
-<!-- R68: delivery reach and occasions. Deliberately NOT a restatement of the FAQ above -- the
+${/* R68: delivery reach and occasions. Deliberately NOT a restatement of the FAQ above -- the
      FAQ already covers space, capacity, ages, setup time and power. These two sections are the
-     local and intent layer this page had none of. -->
+     local and intent layer this page had none of. */""}
 ${unitSpecProse(item, { towns: deliveryTowns, cityPages: deliveryCityPages })}
-<!-- Trust block (S1) -- rendered from lib/helpers.js trustStrip() -->
+${/* Trust block (S1) -- rendered from lib/helpers.js trustStrip() */""}
 ${trustedBy()}
 
 ${trustStrip()}

@@ -20,7 +20,7 @@
 
   .price-days-note { margin-left: 8px; font-size: 13px; font-weight: 700; color: #6b7480; vertical-align: middle; }
 
-  /* Wet/Dry chooser — required, visually distinct (amber = dry, blue = wet) */
+  ${/* Wet/Dry chooser — required, visually distinct (amber = dry, blue = wet) */""}
   .wet-dry-inline { margin-top: 14px; border-top: 1px solid #eef0f3; padding-top: 14px; }
   .wd-q { font-size: 14.5px; font-weight: 700; color: #1c2733; margin-bottom: 11px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .wd-req { font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #b9521f; background: #fdecdf; border: 1px solid #f6cda9; padding: 3px 9px; border-radius: 20px; }
@@ -70,21 +70,21 @@
     pointer-events: none;
   }
 
-  /* Compact-sheet controls are phone-only; on desktop the summary is the normal in-page card. */
+  ${/* Compact-sheet controls are phone-only; on desktop the summary is the normal in-page card. */""}
   .sheet-toggle { display: none; }
-  /* The wet/dry warning is a <button> now (tap = scroll to the unit needing an answer); reset its UA look, keep the inline pill styling. */
+  ${/* The wet/dry warning is a <button> now (tap = scroll to the unit needing an answer); reset its UA look, keep the inline pill styling. */""}
   #wetChoiceWarn { width: 100%; text-align: left; cursor: pointer; font-family: inherit; }
 
   @media (max-width: 991px) {
-    /* COMPACT BY DEFAULT. Measured on a 375x667 phone: the open sheet took 38-52% of the screen and,
+    ${/* COMPACT BY DEFAULT. Measured on a 375x667 phone: the open sheet took 38-52% of the screen and,
        with six items, its list was a 76px nested scroller showing two of six lines while the subtotal
        read $1,394 -- the customer could not see what they were buying. Now the sheet is ONE row
        ("6 items - $1,394 [v]  [Continue]", ~76px, 11% of the screen); tapping the summary expands the
        full list (.expanded), capped at 60dvh with the list itself scrolling, so Continue (flex 0 0 auto,
-       in the footer below the list) can never be pushed off-screen. */
+       in the footer below the list) can never be pushed off-screen. */""}
     #selectionSummary.has-items:not(.expanded) #selectionScroll { display: none; }
-    /* The subtotal row + count are redundant with the toggle label; the free-day nudge is expanded-only
-       (the wet/dry warning stays visible in both states because it blocks Continue). */
+    ${/* The subtotal row + count are redundant with the toggle label; the free-day nudge is expanded-only
+       (the wet/dry warning stays visible in both states because it blocks Continue). */""}
     #selectionSummary.has-items #selectionFooter > hr,
     #selectionSummary.has-items #selectionFooter > .d-flex,
     #selectionSummary.has-items #itemCount { display: none !important; }
@@ -102,12 +102,12 @@
     .sheet-toggle:focus-visible, #wetChoiceWarn:focus-visible { outline: 3px solid var(--bm-orange, #E8833A); outline-offset: 2px; }
     #selectionSummary.has-items #continueBtn { width: auto !important; flex: 0 0 auto; white-space: nowrap; min-height: 48px; padding-left: 18px; padding-right: 18px; }
     #selectionSummary.has-items #continueBtn .cont-more { display: none; }
-    /* The sheet used to be ONE scrolling box (max-height 42vh; overflow-y:auto) with Continue as
+    ${/* The sheet used to be ONE scrolling box (max-height 42vh; overflow-y:auto) with Continue as
        its last child, so on a 375x667 phone the button was already below the fold after a single
        item and customers had to discover that the little sheet scrolls -- lost bookings. Now the
        sheet is a flex column: #selectionScroll (heading + item list) takes the leftover height and
        scrolls, #selectionFooter (subtotal + Continue) never shrinks, so Continue is always on
-       screen. The outer overflow-y:auto is only a last resort for very short landscape screens. */
+       screen. The outer overflow-y:auto is only a last resort for very short landscape screens. */""}
     #selectionSummary.has-items { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1001; margin: 0; border-radius: 16px 16px 0 0; max-height: 52vh; max-height: 52dvh; overflow-y: auto; box-shadow: 0 -4px 16px rgba(0,0,0,.15); display: flex; flex-direction: column; padding: 14px 18px !important; }
     #selectionSummary.has-items #selectionScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     #selectionSummary.has-items #selectionFooter { flex: 0 0 auto; }
@@ -115,7 +115,7 @@
     #selectionSummary.has-items hr { margin: 6px 0; }
     #selectionSummary.has-items #selectionFooter .mb-3 { margin-bottom: 8px !important; }
     #selectionSummary.has-items #freeDayPromo, #selectionSummary.has-items #wetChoiceWarn { margin-bottom: 6px !important; padding: 6px 10px !important; }
-    /* compact sheet is ~76-120px tall, not half the screen: reserve just that so the last card is reachable */
+    ${/* compact sheet is ~76-120px tall, not half the screen: reserve just that so the last card is reachable */""}
     body.has-sticky-summary { padding-bottom: 140px; }
   }
 </style>
@@ -270,7 +270,7 @@
 
     </div>
 
-    <!-- Multi-day note (day count is chosen up front on step 1) -->
+    ${/* Multi-day note (day count is chosen up front on step 1) */""}
     ${rentalDays > 1 ? '<div class="row mt-4"><div class="col-lg-8 mx-auto"><div style="background:#eef3f8;border-radius:12px;padding:14px 20px;text-align:center;font-size:14px;color:#004E89;font-weight:600"><svg class="bm-i me-2" aria-hidden="true"><use href="#i-calendar-week"/></svg>Prices below are the total for your ' + rentalDays + '-day rental. <a href="/booking" style="color:#004E89;text-decoration:underline">Change days</a></div></div></div>' : ''}
 
         <!-- Selection Summary (below all options) -->
