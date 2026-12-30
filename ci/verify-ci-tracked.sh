@@ -98,5 +98,45 @@ else
   bad "ci/snapshot-db.sh is missing or not executable -- every gate's database copy depends on it"
 fi
 
+# --- R79: no abandoned gate container may be left running ----------------------
+# bm-r61 sat on 127.0.0.1:3308 for 47 HOURS. verify-depth.sh's own header records what
+# that cost: a leftover server on a gate port made clean and dirty fixtures report the
+# same count, so a real detection worked and looked broken.
+#
+# MEASURED 2026-12-30, and the item's stated cause was wrong twice over:
+#   1. NO SCRIPT CREATES bm-r61. Every scripted container is bm-<thing>-gate,
+#      bm-today-smoke or bounceman-smoke. The orphan was a container typed by hand in a
+#      session during item R61 -- so hardening the scripts could not have prevented it.
+#   2. The scripts ALREADY tear down with `trap cleanup EXIT`, and a bash EXIT trap does
+#      fire on an interrupt. Proven on this box: kill -INT -> cleanup ran, kill -TERM ->
+#      cleanup ran, kill -KILL -> did not (and no trap can catch SIGKILL). Adding
+#      "INT TERM" to 50 traps would have been churn with no behavioural change.
+# So the durable fix is DETECTION, which is also this item's own acceptance criterion.
+#
+# Age floor, not mere presence: a live gate container exists for seconds, an orphan is by
+# definition abandoned for hours. 600s cannot false-fail a sweep -- sequential or even
+# parallel -- and would have caught bm-r61 282 times over. This gate starts no named
+# container of its own, so it cannot flag itself.
+ORPHAN_MAX_AGE=600
+orphans=""
+for c in $(docker ps --format '{{.Names}}' 2>/dev/null); do
+  case "$c" in
+    bm-*|bounceman-smoke) ;;
+    *) continue ;;
+  esac
+  started=$(docker inspect -f '{{.State.StartedAt}}' "$c" 2>/dev/null)
+  [ -n "$started" ] || continue
+  st=$(date -d "$started" +%s 2>/dev/null) || continue
+  age=$(( $(date +%s) - st ))
+  if [ "$age" -gt "$ORPHAN_MAX_AGE" ]; then
+    orphans="$orphans $c(${age}s)"
+  fi
+done
+if [ -z "$orphans" ]; then
+  ok "no gate container abandoned beyond ${ORPHAN_MAX_AGE}s"
+else
+  bad "ORPHANED gate container still running --$orphans -- it pins an image and holds a gate port"
+fi
+
 echo "CITRACKED_FAILED=$fails"
 [ "$fails" -eq 0 ] || exit 1
