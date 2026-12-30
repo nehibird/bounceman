@@ -147,8 +147,7 @@ document.addEventListener('DOMContentLoaded', function() {
       title: '',
       start: bl.date,
       allDay: true,
-      display: 'background',
-      extendedProps: { reason: bl.reason || 'Blocked' }
+      display: 'background'
     };
   })).replace(/</g, '\\u003c')};
 
@@ -249,9 +248,23 @@ document.addEventListener('DOMContentLoaded', function() {
     dayMaxEvents: true,
     noEventsContent: 'No bookings this period',
     // A background event has no title now, so the reason reaches the cell this way.
+    // R88: it is looked UP rather than carried. Putting the reason in every event's
+    // extendedProps wrote the same sentence into the page once per DAY -- the first
+    // real multi-day whole-business closure (Dec 29 - Jan 7) printed it ten times, and
+    // verify-blocked.sh caught it at page=11 ranges=1 rows=10. blockedRanges already
+    // collapses contiguous runs correctly; it is now the single copy both the strip
+    // and this tooltip read, which is why the count can no longer track the row count.
     eventDidMount: function(info) {
       var p = info.event.extendedProps || {};
-      if (p.reason && info.event.display === 'background') info.el.setAttribute('title', p.reason);
+      if (info.event.display === 'background') {
+        var d = (info.event.startStr || '').slice(0, 10);
+        var why = null;
+        for (var i = 0; d && i < blockedRanges.length; i++) {
+          var r = blockedRanges[i];
+          if (!r.equipmentId && r.start <= d && d <= r.end) { why = r.reason; break; }
+        }
+        if (why) info.el.setAttribute('title', why);
+      }
       // A truncated title is only acceptable if the whole thing is one hover away.
       if (p.full) info.el.setAttribute('title', p.full);
     },
