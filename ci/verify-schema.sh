@@ -161,5 +161,94 @@ for p in $BM_KEY_PAGES /faq; do
   [ "$code" = "200" ] && ok "$p -> 200" || bad "$p -> $code"
 done
 
+# --- R85: the three @types the field had and we did not -------------------------
+# Our markup was already the richest of the four sites (21 @types vs #2's 18 and #3's 17),
+# so AI-answer readiness at 14.8 was never a general schema deficiency -- just these
+# absences: HowTo, HowToStep, SpeakableSpecification and ReserveAction, all shipped by #2
+# River City at 16.2.
+#
+# This gate exists because schema is the easiest place in the codebase to assert something
+# false: the markup is invisible to a human reading the page, so a step that no longer
+# exists, or a speakable selector pointing at an element that was renamed, would sit there
+# claiming it forever. So every property is checked AGAINST THE RENDERED PAGE -- step names
+# must really appear in the text, speakable selectors must really match an id, and the
+# ReserveAction target must really serve a 200.
+cat > "$WORK/schema85.py" <<'R85_PY'
+import json, re, sys, html
+h = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+plain = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>", " ", h, flags=re.S | re.I)))
+plain = re.sub(r"\s+", " ", plain)
+blocks = []
+for m in re.finditer(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", h, re.S | re.I):
+    try:
+        blocks.append(json.loads(m.group(1)))
+    except Exception as e:
+        print("PARSE_FAIL", str(e)[:70].replace(" ", "_")); sys.exit(0)
+def find(t0):
+    return [b for b in blocks if isinstance(b, dict) and b.get('@type') == t0]
+ht = find('HowTo')
+wp = find('WebPage')
+print("HOWTO", len(ht))
+print("STEPS", len(ht[0].get("step", [])) if ht else 0)
+if ht:
+    for st in ht[0].get('step', []):
+        nm = st.get('name', '')
+        print("STEPNAME", "1" if nm and nm in plain else "0", nm.replace(" ", "_"))
+        if st.get('@type') != 'HowToStep':
+            print("BADSTEPTYPE", str(st.get("@type")))
+sp = (wp[0].get('speakable') if wp else None) or {}
+print("SPEAKABLE", "1" if sp.get("@type") == "SpeakableSpecification" else "0")
+for sel in (sp.get('cssSelector') or []):
+    if sel.startswith('#'):
+        print("SELECTOR", "1" if re.search(r"id\s*=\s*[\"\']" + re.escape(sel[1:]) + r"[\"\']", h) else "0", sel)
+pa = (wp[0].get('potentialAction') if wp else None) or {}
+print("RESERVE", "1" if pa.get("@type") == "ReserveAction" else "0")
+u = ((pa.get('target') or {}).get('urlTemplate') or '')
+print("RESERVEPATH", re.sub(r"^https?://[^/]+", "", u) or "NONE")
+R85_PY
+S85=$(python3 "$WORK/schema85.py" "$HOME_F")
+if printf '%s' "$S85" | grep -q '^PARSE_FAIL'; then
+  bad "a homepage JSON-LD block does not parse: $(printf '%s' "$S85" | head -1)"
+else
+  [ "$(printf '%s\n' "$S85" | awk '/^HOWTO/{print $2}')" = "1" ] \
+    && ok "homepage ships exactly one HowTo block" \
+    || bad "homepage HowTo blocks: $(printf '%s\n' "$S85" | awk '/^HOWTO/{print $2}') -- want exactly 1"
+  [ "$(printf '%s\n' "$S85" | awk '/^STEPS/{print $2}')" = "4" ] \
+    && ok "the HowTo carries 4 steps, matching the 4-step block on the page" \
+    || bad "the HowTo carries $(printf '%s\n' "$S85" | awk '/^STEPS/{print $2}') steps -- the page shows 4"
+  STEPLINES=$(printf '%s\n' "$S85" | awk '$1=="STEPNAME"{print $2, $3}')
+  while read -r okflag nm; do
+    [ -n "$nm" ] || continue
+    if [ "$okflag" = "1" ]; then ok "HowToStep \"$nm\" appears on the rendered page"
+    else bad "HowToStep \"$nm\" is NOT on the rendered page -- the markup describes a step that is not there"; fi
+  done <<< "$STEPLINES"
+  if printf '%s\n' "$S85" | grep -q '^BADSTEPTYPE'; then
+    bad "a HowTo step is not @type HowToStep"
+  else ok "every HowTo step is @type HowToStep"; fi
+  [ "$(printf '%s\n' "$S85" | awk '/^SPEAKABLE/{print $2}')" = "1" ] \
+    && ok "a SpeakableSpecification is present on the WebPage node" \
+    || bad "no SpeakableSpecification on the WebPage node"
+  SELLINES=$(printf '%s\n' "$S85" | awk '$1=="SELECTOR"{print $2, $3}')
+  [ -n "$SELLINES" ] || bad "the SpeakableSpecification lists no cssSelector at all"
+  while read -r okflag sel; do
+    [ -n "$sel" ] || continue
+    if [ "$okflag" = "1" ]; then ok "speakable selector $sel matches a real id on the page"
+    else bad "speakable selector $sel matches NOTHING on the page -- an assistant would read silence"; fi
+  done <<< "$SELLINES"
+  # exact field match: a /^RESERVE/ regex ALSO matches the RESERVEPATH line, so this compared
+  # two lines against "1" and reported no ReserveAction while one was plainly present.
+  [ "$(printf '%s\n' "$S85" | awk '$1=="RESERVE"{print $2}')" = "1" ] \
+    && ok "a ReserveAction is present on the booking entry point" \
+    || bad "no ReserveAction present"
+  RP=$(printf '%s\n' "$S85" | awk '$1=="RESERVEPATH"{print $2}')
+  if [ -n "$RP" ] && [ "$RP" != "NONE" ]; then
+    rc=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://127.0.0.1:$PORT$RP")
+    if [ "$rc" = "200" ]; then ok "ReserveAction target $RP serves 200"
+    else bad "ReserveAction target $RP serves $rc -- it points at a page that does not work"; fi
+  else
+    bad "ReserveAction has no usable target urlTemplate"
+  fi
+fi
+
 echo "SCHEMA_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
