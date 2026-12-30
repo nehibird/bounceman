@@ -24,8 +24,28 @@ TOKEN=$(docker exec "$NAME" node -e 'const j=require("jsonwebtoken");process.std
 curl -s -H "Cookie: token=$TOKEN" "http://127.0.0.1:$PORT/admin/inbox"            > /tmp/inbox_conv.html
 curl -s -H "Cookie: token=$TOKEN" "http://127.0.0.1:$PORT/admin/inbox?tab=alerts" > /tmp/inbox_alrt.html
 
+# R89: the two reply-control assertions used to read the DEFAULT inbox, which
+# auto-opens list[0] -- whichever thread was touched most recently. The reply
+# form is behind `active.smsTo`, set only when a thread holds a type='sms'
+# message, so a thread whose newest item is a CALL correctly offers no text box
+# and the gate failed with nothing wrong in the code. Proven on 2026-12-30: the
+# pre-R76 image d84ab94 behaves identically, and thread p:8335896510 renders both
+# controls. So walk the page's OWN thread keys (never a key derived from a phone
+# number -- 84 of 234 threads are customer-keyed c:<uuid>, so p:<digits> does not
+# resolve for them) and test the first thread that offers the form.
+rm -f /tmp/inbox_sms.html /tmp/inbox_sms_pos.txt
+i=0
+for k in $(grep -oE 'admin/inbox\?t=[^"&]+' /tmp/inbox_conv.html | sed 's|.*t=||' | awk '!seen[$0]++' | head -40); do
+  i=$((i+1))
+  curl -s -H "Cookie: token=$TOKEN" "http://127.0.0.1:$PORT/admin/inbox?t=$k" > /tmp/inbox_sms_try.html
+  if grep -q '/admin/messages/send' /tmp/inbox_sms_try.html; then
+    mv /tmp/inbox_sms_try.html /tmp/inbox_sms.html; echo "$i" > /tmp/inbox_sms_pos.txt; break
+  fi
+done
+rm -f /tmp/inbox_sms_try.html
+
 python3 - <<'PY'
-import re, sys
+import re, sys, os
 conv = open('/tmp/inbox_conv.html', encoding='utf-8', errors='replace').read()
 alrt = open('/tmp/inbox_alrt.html', encoding='utf-8', errors='replace').read()
 fails = []
@@ -65,8 +85,16 @@ chk('rendered timestamps use am/pm', len(stamps) > 0 and len(ampm) == len(stamps
 chk('no 24-hour clock in a rendered timestamp', len(mil) == 0, f'{len(mil)}')
 
 # 5. reply affordance
-chk('reply form on the open thread', conv.count('/admin/messages/send') >= 1)
-chk('bot pause/resume control present', ('messages/pause' in conv) or ('messages/resume' in conv))
+sms = ''
+pos = 'NONE in the first 40 threads'
+if os.path.exists('/tmp/inbox_sms.html'):
+    sms = open('/tmp/inbox_sms.html', encoding='utf-8', errors='replace').read()
+if os.path.exists('/tmp/inbox_sms_pos.txt'):
+    pos = 'thread #' + open('/tmp/inbox_sms_pos.txt').read().strip()
+chk('a thread holding an SMS offers the text reply form', sms.count('/admin/messages/send') >= 1, pos)
+chk('that same thread offers the bot pause/resume control',
+    ('messages/pause' in sms) or ('messages/resume' in sms), pos)
+chk('the default inbox still renders a conversation pane', 'id="convo"' in conv)
 
 print('\nVERIFY_FAILED=' + str(len(fails)))
 sys.exit(1 if fails else 0)
