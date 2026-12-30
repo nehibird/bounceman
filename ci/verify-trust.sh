@@ -69,6 +69,29 @@ for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
   else bad "trust block MISSING on $p (a scored key page)"; fi
 done
 
+# --- R84: the terms must be STATED on the page, not merely named and linked ---
+# Trust signals is our weakest category (12.8 against a field of 14.8-15.6). A
+# 2026-12-30 sweep found the content already written and published on /faq but not
+# stated on the scored pages. Measured that day across all three key pages:
+# "non-refundable" appeared 0 times, while the COI line, the weather policy and
+# "balance collected at delivery" were already present -- so the deposit clause was
+# the one real gap. Every sentence asserted here is VERBATIM from /faq; this gate
+# exists to stop them being quietly reduced back to a link.
+for pair in "/:$HOME_F" "$BM_KEY_BOUNCE:$BH_F" "$BM_KEY_SLIDE:$BC_F"; do
+  p="${pair%%:*}"; f="${pair#*:}"
+  [ -s "$f" ] || continue
+  if has "$f" 'Your deposit is non-refundable, but can be applied to a future date'; then
+    ok "cancellation terms stated on $p"
+  else
+    bad "$p only NAMES the cancellation policy -- the deposit clause is not stated"
+  fi
+  if has "$f" 'A Certificate of Insurance (COI) is available upon request.'; then
+    ok "COI availability stated on $p"
+  else
+    bad "$p does not state that a COI is available on request"
+  fi
+done
+
 # --- density: the two leaders say each of these 4-5x on their homepage --------
 ins=$(grep -oi 'insur' "$HOME_F" | wc -l | tr -d ' ')
 isp=$(grep -oi 'inspect' "$HOME_F" | wc -l | tr -d ' ')
