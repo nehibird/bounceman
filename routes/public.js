@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../db');
-const { formatRentalPeriod, formatPhoneUS, shouldSendDepositNudge, BM_NAP } = require('../lib/helpers');
+const { formatRentalPeriod, formatPhoneUS, shouldSendDepositNudge, BM_NAP, OUTLET_FEET } = require('../lib/helpers');
 const { imgv, imgAttrs } = require('../lib/img-variants');
 const { bookingLinkPath } = require('../lib/booking-links');
 const { PUBLIC_PAGES } = require('../lib/public-pages');
@@ -931,7 +931,7 @@ Farther out is usually still possible; the website calculates the exact fee from
 - Open 7 days a week including Sundays. Sundays are full-day or overnight only — no half days.
 - We need at least 24 hours notice. Less than that is a rush booking the owner has to approve.
 - Wet or dry costs the same on any water-capable unit — the water hookup is included at no extra charge.
-- Setup needs a standard power outlet within 100 feet, or add our generator.
+- Setup needs a standard power outlet within ${OUTLET_FEET} feet, or add our generator.
 - We set up on grass, concrete, asphalt or dirt. We cannot set up on gravel or rock.
 - An adult must supervise while the unit is in use.
 

@@ -121,5 +121,48 @@ has "$WORK/llms.txt" "Oklahoma Department of Labor" \
   && ok "llms.txt carries the ODOL registration" \
   || bad "llms.txt does not mention the ODOL registration"
 
+# --- R75: ONE outlet distance, site-wide ---------------------------------------
+# The site published 50 feet on /faq and every unit page while /delivery, /terms and the
+# AI answer said 100 -- same outlet, two numbers. The rubric scores consistency, and a
+# customer reading both pages just sees the business contradict itself. Decided
+# 2026-12-30: standardise on 50, because of the two published figures only the shorter
+# cannot strand a crew on a driveway. Source of truth is OUTLET_FEET in lib/helpers.js.
+# The WATER hookup is a DIFFERENT requirement and legitimately stays at 100 feet, so it
+# is excluded by name rather than by hoping no line mentions both.
+OUTLET_SRC=$(cd /opt/bounceman && node -e 'process.stdout.write(String(require("./lib/helpers").OUTLET_FEET))' 2>/dev/null)
+if [ "$OUTLET_SRC" = "50" ]; then
+  ok "lib/helpers.js OUTLET_FEET is the decided 50"
+else
+  bad "OUTLET_FEET is '$OUTLET_SRC', not the decided 50 -- the single source moved"
+fi
+OUTLET_ODD=$(cd /opt/bounceman && python3 -c '
+import re, sys
+pat = re.compile(r"within (?:about )?([0-9]+) ?(?:feet|ft)", re.I)
+files = ["views/public/faq.ejs","views/public/equipment-detail.ejs","views/public/delivery.ejs",
+         "views/public/terms.ejs","lib/helpers.js","routes/public.js"]
+bad = []
+for f in files:
+    try: txt = open(f, encoding="utf-8").read()
+    except OSError: continue
+    for n, line in enumerate(txt.split("\n"), 1):
+        if "water" in line.lower():
+            continue
+        for m in pat.finditer(line):
+            if m.group(1) != "50":
+                bad.append("%s:%d says %s feet" % (f, n, m.group(1)))
+print("; ".join(bad))
+' 2>/dev/null)
+if [ -z "$OUTLET_ODD" ]; then
+  ok "every power-outlet distance in views/lib/routes states 50 feet"
+else
+  bad "conflicting outlet distance -- $OUTLET_ODD"
+fi
+# the water requirement must NOT have been swept up by the standardisation
+if grep -qF 'water hookup within 100 feet' /opt/bounceman/views/public/booking/step3-details.ejs; then
+  ok "the water-hookup distance is untouched at 100 feet"
+else
+  bad "the water-hookup distance changed -- it is a different requirement from the outlet"
+fi
+
 echo "SITEWIDE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
