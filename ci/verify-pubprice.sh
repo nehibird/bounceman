@@ -256,5 +256,27 @@ else
   fi
 fi
 
+# --- R81.1: the homepage may not deny a charge the checkout actually makes ------
+# It read "There is nothing to add at checkout except a delivery fee if you are outside the
+# county" while calcPricing adds destination sales tax to every booking. Verified 2026-12-30
+# against lib/ok-tax-data.js: state + county + city, falling back to the state+Kay 5.75%
+# floor for an unresolved address. A customer reading the price table saw a total lower than
+# the one they were charged, on the page carrying 85% of the score.
+curl -s --max-time 25 "http://127.0.0.1:$PORT/" -o "$WORK/home_tax.html" || true
+if [ -s "$WORK/home_tax.html" ]; then
+  if grep -qiE 'nothing to add at checkout' "$WORK/home_tax.html"; then
+    bad "the homepage claims nothing is added at checkout -- sales tax IS added to every booking"
+  else
+    ok "the homepage makes no 'nothing is added at checkout' claim"
+  fi
+  if grep -qiE 'sales tax' "$WORK/home_tax.html"; then
+    ok "the homepage states that sales tax is added"
+  else
+    bad "the homepage price table never mentions sales tax, which every booking is charged"
+  fi
+else
+  bad "could not fetch the homepage to check the checkout claim"
+fi
+
 echo "PUBPRICE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
