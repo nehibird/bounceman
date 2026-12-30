@@ -179,5 +179,81 @@ else
   bad "the homepage's first two equipment links are [$first2] but the gates target [$want2] -- THE SCORED KEY PAGE HAS MOVED; update ci/key-pages.sh"
 fi
 
+# --- R83: image and preload discipline ----------------------------------------
+# Missing width/height causes layout shift, a Technical-health deduction on every page
+# carrying one -- our weakest category (15.2 against the field's 18.8). Measured on
+# production 2026-12-30: home 12/14, castle 12/14, slide 9/11, and EVERY miss was the same
+# element, the navbar wordmark rendered twice per page. Its dimensions come from the asset's
+# own viewBox (1600x1100), never from the CSS height.
+#
+# The preload check is what stops this item over-correcting. The item warns that a preload
+# for something not needed in the first screen is itself a deduction, so this asserts a
+# ceiling of 3 AND that every hint resolves to a real 200 -- a hint pointing at a renamed or
+# deleted asset downloads nothing and spends a connection.
+#
+# <template> contents are stripped first: they are not rendered images. R82 put the setup
+# video in a template, so counting them would grade markup the browser never paints.
+cat > "$WORK/imgaudit.py" <<'R83_PY_A'
+import re, sys
+h = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+body = re.sub(r"<template\b.*?</template>", " ", h, flags=re.S | re.I)
+imgs = re.findall(r"<img\b[^>]*>", body, re.I)
+miss = [x for x in imgs if not (re.search(r'\bwidth\s*=', x, re.I) and re.search(r'\bheight\s*=', x, re.I))]
+lazy1 = 1 if imgs and re.search(r'loading\s*=\s*["\']?lazy', imgs[0], re.I) else 0
+npre = len(re.findall(r'<link\b[^>]*rel\s*=\s*["\']?preload', body, re.I))
+print(len(imgs), len(miss), lazy1, npre)
+R83_PY_A
+cat > "$WORK/prelist.py" <<'R83_PY_B'
+import re, sys
+h = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+for m in re.finditer(r'<link\b[^>]*rel\s*=\s*["\']?preload[^>]*>', h, re.I):
+    u = re.search(r'href\s*=\s*["\']([^"\']+)', m.group(0), re.I)
+    if u and u.group(1).startswith('/'):
+        print(u.group(1))
+R83_PY_B
+i=0
+for p in $KEYS; do
+  i=$((i+1)); f="$WORK/k$i.html"
+  [ -s "$f" ] || { bad "$p returned nothing for the image audit"; continue; }
+  set -- $(python3 "$WORK/imgaudit.py" "$f")
+  TOT="$1"; MISS="$2"; LAZY1="$3"; NPRE="$4"
+  if [ "${MISS:-9}" = "0" ] && [ "${TOT:-0}" -gt 0 ]; then
+    ok "$p: all $TOT images carry width+height"
+  else
+    bad "$p: ${MISS:-?} of ${TOT:-?} images lack width or height -- that is layout shift"
+  fi
+  if [ "${LAZY1:-1}" = "0" ]; then
+    ok "$p: the first image is not lazy-loaded"
+  else
+    bad "$p: the FIRST image is loading=lazy -- an above-the-fold image must not be deferred"
+  fi
+  if [ "${NPRE:-9}" -le 3 ]; then
+    ok "$p: ${NPRE} preload hint(s), within the ceiling of 3"
+  else
+    bad "$p: ${NPRE} preload hints -- over the ceiling of 3, each unused one is a deduction"
+  fi
+  # /uploads/* CANNOT be checked over HTTP here, and this is not a bug to work around.
+  # Every gate mounts an EMPTY $WORK/uploads on purpose so a throwaway container never
+  # touches real customer uploads, so an /uploads path 404s inside any gate BY DESIGN.
+  # Verified 2026-12-30: /uploads/equipment/castle-clash-hero.webp returns 200 in production
+  # and the file is on disk; only the gate saw a 404. Checking it over HTTP here would be a
+  # gate that fails on correct code. DO NOT "fix" this by mounting the real uploads into a
+  # gate container. Baked assets go over HTTP; uploads are checked on the host filesystem,
+  # which is the actual question either way: does the preloaded file exist?
+  for href in $(python3 "$WORK/prelist.py" "$f"); do
+    case "$href" in
+      /uploads/*)
+        if [ -f "/opt/bounceman$href" ]; then ok "$p: preloaded upload exists on disk -> $href"
+        else bad "$p: preload points at $href which is NOT on disk -- a hint for a file that is gone"; fi
+        ;;
+      *)
+        pc=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://127.0.0.1:$PORT$href")
+        if [ "$pc" = "200" ]; then ok "$p: preload resolves -> $href"
+        else bad "$p: preload points at $href which returns $pc -- a hint for a resource that is not there"; fi
+        ;;
+    esac
+  done
+done
+
 echo "TECHHEALTH_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
