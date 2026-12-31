@@ -75,6 +75,7 @@ app.locals.packageDetail = require('./lib/helpers').packageDetail;
 app.locals.packagesFaqQa = require('./lib/helpers').packagesFaqQa;
 app.locals.bookingPriceBands = require('./lib/helpers').bookingPriceBands;
 app.locals.bookingFaqQa = require('./lib/helpers').bookingFaqQa;
+app.locals.deliveryFaqQa = require('./lib/helpers').deliveryFaqQa;
 // R68: delivery reach and occasions for a unit page. Registered here or the template throws.
 app.locals.unitSpecProse = require('./lib/helpers').unitSpecProse;
 // R71: business-wide reviews for unit pages, which have no unit-specific ones.

@@ -329,11 +329,19 @@ ${/* ── Phones. The majority case, not an afterthought. ──────�
     </div>
 
     <p class="dm-tail">
-      Questions about your spot? <a href="tel:+15803089288">Call or text (580) 308-9288</a> &mdash; 8am to 7pm, every day.
+      Questions about your spot? <a href="tel:+15803089288">Call or text (580) 308-9288</a> &mdash; 8:00 AM to 7:00 PM, every day.
     </p>
   </div>
 
 </div>
+<!-- R95: the questions the three flat cards provoke. The out-of-area answer is resolveDeliveryFee()'s real rule, which this page never stated: free within ~20 miles even off the list, then $4.50 a straight-line mile with a $120 floor. R97 (Stillwater's second price, in lib/landing/city/stillwater.js) is NOT resolved here -- that is Nehemiah's pricing call. -->
+${ (function () {
+  if (typeof deliveryFaqQa !== 'function' || typeof faqSection !== 'function') return '';
+  var qa = deliveryFaqQa(townsByFee, typeof fleetRows !== 'undefined' ? fleetRows : []);
+  if (!qa.length) return '';
+  return faqSection(qa, { heading: 'Delivery questions', bg: '#fff' }) + faqJsonLd(qa);
+})() }
+
 `, scripts: `
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>

@@ -539,11 +539,17 @@ function renderDelivery(req, res) {
   const db = getDb();
   const settings = getSettings();
   const zones = db.prepare('SELECT * FROM delivery_zones WHERE active = 1 ORDER BY delivery_fee').all();
+  // R95: the rows deliveryFaqQa() computes the space, power and setup-time answer from.
+  // `db` is already getDb() above -- the /booking tick learned that the hard way, where a
+  // module-level `db` that did not exist threw and Express served the 404 page.
+  const fleetRows = db.prepare(
+    "SELECT category, setup_time_min, power_required FROM equipment WHERE status = 'available'"
+  ).all();
   res.render('public/delivery', {
     title: 'Delivery Areas & Fees | Bounce Man | Tonkawa, Ponca City, Blackwell OK',
     metaDescription: 'Free bounce house delivery across Kay County, Oklahoma — Tonkawa, Ponca City, Blackwell, Newkirk, Lamont, Deer Creek and more. Check your ZIP for an instant delivery quote.',
     canonicalPath: '/delivery', settings, zones,
-    townsByFee: DELIVERY_TOWNS, tiers: DELIVERY_TIERS, cityPages: DELIVERY_CITY_PAGES, page: 'delivery'
+    townsByFee: DELIVERY_TOWNS, tiers: DELIVERY_TIERS, cityPages: DELIVERY_CITY_PAGES, fleetRows, page: 'delivery'
   });
 }
 router.get('/delivery', renderDelivery);

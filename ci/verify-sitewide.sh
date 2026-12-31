@@ -801,5 +801,243 @@ else
   bad "$R95BBAD /booking depth problem(s) (each named above)"
 fi
 
+# --- R95 /delivery: the out-of-area rule, and the site's own published hours -------
+# /delivery already stated all three flat tiers, every town, its Twelve/Seven/Sixteen counts and
+# what the fee covers, so repeating any of that would be padding. What it never answered is the
+# question those three flat cards provoke: what happens to an address outside them. This gate
+# recomputes the widest tier from the rendered cards and requires the answer to state the free
+# radius, the per-mile figure and the floor that resolveDeliveryFee() actually applies, and
+# rejects the $150 'Out of area (estimate)' default, which only fires when the geocode breaks.
+#
+# THE HOURS HALF IS THE FINDING OF THAT TICK. /contact published "8:00 AM - 8:00 PM" while the
+# LocalBusiness schema on every page publishes closes 19:00 and seven other pages say 8 AM to
+# 7 PM -- nine published sources against one. It sweeps the public pages, reads each one's OWN
+# openingHoursSpecification, and fails on any clock time that disagrees with it, so the site can
+# never again publish two closing times.
+cat > "$WORK/r95dprobe.py" <<'R95D_PROBE_PY'
+"""R95 /delivery: the out-of-area answer must match resolveDeliveryFee(), and every page's
+published hours must match the openingHoursSpecification those same pages emit.
+
+The delivery half recomputes the widest flat tier from DELIVERY_TOWNS as the page renders it and
+requires the answer to state that tier's fee and mileage, requires the free radius, the per-mile
+figure and the floor that resolveDeliveryFee() actually applies, and rejects any dollar figure in
+the answers that is neither a tier fee nor one of those constants -- so the page cannot quote the
+$150 geocode-failure default, which is not a rule a customer can act on.
+
+The hours half is the finding of this tick: /contact published 8:00 PM while the LocalBusiness
+schema on every page publishes closes 19:00 and seven other pages say 7 PM. It sweeps the public
+pages, reads each one's own schema, and fails on any clock time that disagrees with it.
+"""
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+
+PORT = sys.argv[1]
+CONTAINER = os.environ.get("BM_GATE_NAME") or "bounceman-web-1"
+
+QA_HEADING = "Delivery questions"
+FREE_RADIUS = 20       # resolveDeliveryFee(): dist.miles <= 20 -> free
+PER_MILE = "4.50"      # 2 (round trip) x 1.50/mile x 1.5 trip factor
+FLOOR = 120            # Math.max(120, dist.fee)
+NOT_A_RULE = 150       # the 'Out of area (estimate)' geocode-failure default
+
+
+def get(path):
+    return subprocess.run(["curl", "-s", "-m", "25", "http://127.0.0.1:%s%s" % (PORT, path)],
+                          capture_output=True, text=True).stdout
+
+
+def prose(h):
+    b = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", h, flags=re.S | re.I)
+    b = re.sub(r"</?(p|div|li|ul|ol|h[1-6]|section|br|tr|td)\b[^>]*>", ". ", b, flags=re.I)
+    s = html.unescape(re.sub(r"<[^>]+>", " ", b))
+    s = re.sub(r"\s*\.(?:\s*\.)+", ". ", s)
+    return re.sub(r"\s+", " ", s)
+
+
+bad = 0
+problems = []
+
+
+def fail(msg):
+    global bad
+    bad += 1
+    problems.append(msg)
+
+
+page = get("/delivery")
+text = prose(page)
+
+NODE = (
+    'const {DELIVERY_TOWNS}=require("/app/routes/public.js").__test||{};'
+    'console.log(JSON.stringify(DELIVERY_TOWNS||null))'
+)
+raw = subprocess.run(["docker", "exec", CONTAINER, "node", "-e", NODE],
+                     capture_output=True, text=True).stdout.strip()
+try:
+    towns = json.loads(raw)
+except Exception:
+    towns = None
+
+# DELIVERY_TOWNS is not exported, so fall back to the page's own rendered tier cards -- which is
+# the surface a reader sees anyway. Either way the figures must agree with each other.
+tiers = []
+for m in re.finditer(r"Flat \$([0-9]+)", page):
+    tiers.append(int(m.group(1)))
+tiers = sorted(set(tiers))
+
+if not page or len(page) < 2000:
+    fail("could not fetch /delivery from the gate container (%d bytes)" % len(page))
+if QA_HEADING not in page:
+    fail("/delivery no longer carries the %r section -- the depth this gate audits is gone, "
+         "which is a failure and not a pass" % QA_HEADING)
+if not tiers:
+    fail("/delivery renders no flat tier cards -- the page this gate audits is not the page")
+
+if page and QA_HEADING in page and tiers:
+    qa = text.split(QA_HEADING, 1)[1].split("Licensed, registered and insured", 1)[0]
+    if len(qa.split()) < 150:
+        fail("the %r section came out as %d words -- the probe is reading the wrong slice, or "
+             "the answers are gone" % (QA_HEADING, len(qa.split())))
+    else:
+        widest = max(tiers)
+        if not re.search(r"\$%d\b" % widest, qa):
+            fail("the widest flat tier is $%d and the out-of-area answer does not state it, so a "
+                 "reader cannot see why a listed town beats the mileage rule" % widest)
+        if not re.search(r"\b%d\b\s*miles" % FREE_RADIUS, qa):
+            fail("resolveDeliveryFee() makes any ZIP within %d miles free and /delivery does not "
+                 "state that radius" % FREE_RADIUS)
+        if PER_MILE not in qa:
+            fail("the mileage rule works out to $%s per straight-line mile (2 x $1.50 x 1.5) and "
+                 "/delivery does not state it" % PER_MILE)
+        if not re.search(r"\$%d\b" % FLOOR, qa):
+            fail("resolveDeliveryFee() applies a $%d floor and /delivery does not state it"
+                 % FLOOR)
+        if re.search(r"\$%d\b" % NOT_A_RULE, qa):
+            fail("/delivery quotes $%d, which is the geocode-FAILURE default and not a rule a "
+                 "customer can act on" % NOT_A_RULE)
+        allowed = set(tiers) | {FREE_RADIUS, FLOOR}
+        for m in re.finditer(r"\$\s*([0-9][0-9,]*)(?:\.([0-9]{2}))?", qa):
+            whole = int(m.group(1).replace(",", ""))
+            if m.group(2):
+                if "%d.%s" % (whole, m.group(2)) != PER_MILE:
+                    fail("/delivery states $%d.%s in its answers, which no rule produces"
+                         % (whole, m.group(2)))
+            elif whole not in allowed:
+                fail("/delivery states $%d in its answers, which is neither a flat tier nor the "
+                     "mileage floor (%s)" % (whole, ", ".join("$%d" % v for v in sorted(allowed))))
+
+        # the space/power answer must match the rows, not a remembered number
+        NODE2 = (
+            'const db=require("/app/node_modules/better-sqlite3")'
+            '("/app/data/bounceman.db",{readonly:true});'
+            'const r=db.prepare("SELECT category,setup_time_min,power_required FROM equipment'
+            ' WHERE status=\'available\'").all().filter(x=>x.category!=="add_ons");'
+            'console.log(JSON.stringify(r))'
+        )
+        try:
+            fleet = json.loads(subprocess.run(["docker", "exec", CONTAINER, "node", "-e", NODE2],
+                                              capture_output=True, text=True).stdout.strip())
+        except Exception as exc:
+            fleet = []
+            fail("could not read the equipment rows (%s)" % exc)
+        if fleet:
+            outlet = sum(1 for u in fleet if re.search(r"outlet", str(u.get("power_required") or ""),
+                                                       re.I))
+            if not re.search(r"\b%d\b of our \b%d\b" % (outlet, len(fleet)), qa):
+                fail("%d of %d units need a standard outlet and /delivery does not state that "
+                     "pair" % (outlet, len(fleet)))
+            mins = [int(u["setup_time_min"]) for u in fleet if u.get("setup_time_min")]
+            if mins and not re.search(r"\b%d\b\s*to\s*\b%d\b\s*minutes" % (min(mins), max(mins)),
+                                      qa):
+                fail("setup runs %d to %d minutes across the fleet and /delivery does not state "
+                     "that span" % (min(mins), max(mins)))
+
+# ---- the hours half: every page's stated clock time must match its own schema ----------------
+PAGES = ["/", "/delivery", "/contact", "/about", "/faq", "/how-it-works", "/packages", "/booking",
+         "/service-areas", "/reviews", "/equipment"]
+checked = 0
+for path in PAGES:
+    body = get(path)
+    if not body or len(body) < 1000:
+        continue
+    closes = None
+    for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', body, re.S):
+        try:
+            obj = json.loads(m.group(1))
+        except Exception:
+            continue
+        if isinstance(obj, dict):
+            for spec in obj.get("openingHoursSpecification") or []:
+                if isinstance(spec, dict) and spec.get("closes"):
+                    closes = spec["closes"]
+    if not closes:
+        continue
+    checked += 1
+    hh = int(str(closes).split(":")[0])
+    want = "%d:00 PM" % (hh - 12) if hh > 12 else "%d:00 AM" % hh
+    body_text = prose(body)
+    for m in re.finditer(r"8[:0]*0*\s*(?:AM|am|A\.M\.)\s*(?:to|-|\u2013|until)\s*"
+                         r"(\d{1,2})(?::(\d{2}))?\s*(PM|pm|P\.M\.)", body_text):
+        stated = int(m.group(1))
+        if stated != hh - 12:
+            fail("%s publishes hours closing at %d:00 PM while its own LocalBusiness schema says "
+                 "closes %s (%s) -- the site contradicts itself"
+                 % (path, stated, closes, want))
+
+if checked == 0:
+    fail("no page produced an openingHoursSpecification -- the hours check audited nothing, "
+         "which is a failure and not a pass")
+
+# parity + heading order on /delivery
+qa_html = page.split(QA_HEADING, 1)[1].split("</section>", 1)[0] if QA_HEADING in page else ""
+visible = len(re.findall(r"<h3[^>]*>[^<]*\?</h3>", qa_html, re.I))
+schema_n = 0
+for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+    try:
+        obj = json.loads(m.group(1))
+    except Exception:
+        continue
+    if isinstance(obj, dict) and obj.get("@type") == "FAQPage":
+        schema_n += len(obj.get("mainEntity") or [])
+if schema_n == 0:
+    fail("/delivery emits no FAQPage schema")
+elif visible != schema_n:
+    fail("/delivery renders %d visible question headings but declares %d in FAQPage"
+         % (visible, schema_n))
+
+levels = [int(m.group(1)) for m in re.finditer(r"<h([1-6])\b", page, re.I)]
+prev = 0
+for lv in levels:
+    if prev and lv > prev + 1:
+        fail("/delivery skips a heading level: h%d follows h%d" % (lv, prev))
+        break
+    prev = lv
+
+for p in problems:
+    print("  R95D " + p)
+print("R95D_BAD=%d R95D_QA=%d R95D_WORDS=%d R95D_HOURPAGES=%d"
+      % (bad, schema_n, len(text.split()), checked))
+R95D_PROBE_PY
+R95DOUT=$(BM_GATE_NAME="$NAME" python3 "$WORK/r95dprobe.py" "$PORT")
+printf '%s\n' "$R95DOUT" | grep '  R95D ' || true
+R95DBAD=$(printf '%s\n' "$R95DOUT" | sed -n 's/.*R95D_BAD=\([0-9]*\).*/\1/p')
+R95DQA=$(printf '%s\n' "$R95DOUT" | sed -n 's/.*R95D_QA=\([0-9]*\).*/\1/p')
+R95DW=$(printf '%s\n' "$R95DOUT" | sed -n 's/.*R95D_WORDS=\([0-9]*\).*/\1/p')
+if [ -z "$R95DBAD" ]; then
+  bad "the /delivery depth probe produced no verdict -- treat as broken, not as a pass"
+elif [ "${R95DW:-0}" -lt 1000 ]; then
+  bad "/delivery rendered ${R95DW:-0} words -- the R95 answers are missing or empty"
+elif [ "${R95DQA:-0}" -lt 4 ]; then
+  bad "/delivery declares ${R95DQA:-0} FAQPage entries, expected four"
+elif [ "$R95DBAD" = "0" ]; then
+  ok "/delivery carries $R95DW words, $R95DQA answers, the real out-of-area rule and one set of hours"
+else
+  bad "$R95DBAD /delivery depth problem(s) (each named above)"
+fi
+
 echo "SITEWIDE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
