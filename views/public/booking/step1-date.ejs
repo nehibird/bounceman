@@ -125,6 +125,10 @@
   }
 </style>
 
+
+
+
+
 <section class="py-5">
   <div class="container">
     <div class="booking-progress">
@@ -256,6 +260,19 @@
     </div>
   </div>
 </section>
+
+<!-- R95: answers below the funnel. Every figure is recomputed from the equipment rows or from settings values the checkout actually reads -- NOT deposit_percent (nothing reads it) and NOT booking_lead_hours (nothing reads it either). -->
+${ (function () {
+  if (typeof bookingFaqQa !== 'function' || typeof faqSection !== 'function') return '';
+  var bands = typeof bookingPriceBands === 'function'
+    ? bookingPriceBands(typeof fleetRows !== 'undefined' ? fleetRows : [])
+    : null;
+  var qa = bookingFaqQa(settings, bands);
+  if (!qa.length) return '';
+  return faqSection(qa, { heading: 'Before you pick a date', bg: '#fff' })
+    + '<p style="text-align:center;margin:-10px 0 0;font-size:14px">' + '<a href="/how-it-works">See how the whole process works</a> &middot; ' + '<a href="/delivery">Delivery areas and fees</a></p>'
+    + faqJsonLd(qa);
+})() }
 
 <style>
   ${/* The lead-capture coupon (#bml-root) sits at z-index 99999 and was covering the

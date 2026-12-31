@@ -45,7 +45,22 @@ router.get('/', (req, res) => {
       if (row && row.name) preselectItem = { name: row.name, price: Number(row.price_daily) > 0 ? Number(row.price_daily) : null };
     } catch (e) { /* chip is cosmetic: never fail step 1 over it */ }
   }
-  res.render('public/booking/step1-date', {
+  // R95: the rows the price-band answer is computed from. Category, not price, decides what
+  // counts as the fleet -- the add_ons speaker at $75 a day would otherwise set a floor no
+  // inflatable charges.
+  // getDb(), not a module-level `db` -- this file has none, and the first version of this
+  // query threw a ReferenceError inside the handler, which Express turned into the branded
+  // 404 page. The gate caught it: the probe reported the Q&A section missing and the heading
+  // outline skipping, because it was auditing /booking's 404 page. Wrapped like the chip
+  // above it, so step 1 never fails over a price band.
+  let fleetRows = [];
+  try {
+    fleetRows = getDb().prepare(
+      "SELECT category, price_4hr, price_daily FROM equipment WHERE status = 'available'"
+    ).all();
+  } catch (e) { /* the answers degrade to no price band rather than breaking the funnel */ }
+
+  res.render('public/booking/step1-date', { fleetRows,
     preselectItem,
     title: 'Book Your Rental Online | Bounce Man | Tonkawa OK',
     metaDescription: 'Book your bounce house or water slide rental online with Bounce Man. Easy 4-step process, instant confirmation, and free delivery to Tonkawa, Ponca City & Blackwell OK.',

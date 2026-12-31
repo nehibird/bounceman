@@ -601,5 +601,205 @@ else
   bad "$R95PBAD /packages depth problem(s) (each named above)"
 fi
 
+# --- R95 /booking: the answers below the funnel must match the rows behind them ------
+# /booking was 755 words and is the page the whole site funnels into, yet it carried ZERO
+# FAQPage entries. Five answers now sit BELOW the form -- a funnel page must not grow above its
+# form -- and this gate recomputes the half-day and full-day price spans from the equipment rows
+# (excluding add_ons) and the deposit from settings.deposit_flat, then rejects any dollar figure
+# in those answers that is neither a band end nor the deposit.
+#
+# IT ALSO ASSERTS THE ABSENCE OF TWO FIGURES. settings carries booking_lead_hours=24 and
+# deposit_percent=50 and NOTHING READS EITHER -- grepped across routes/, lib/ and services/.
+# Every charge path uses Math.min(deposit_flat, total), and the calendar's only limit is
+# today's date in Chicago time. Quoting either setting back at a customer would be R98 all over
+# again, so the gate fails if the page starts doing it.
+cat > "$WORK/r95bprobe.py" <<'R95B_PROBE_PY'
+"""R95 /booking: every figure the answers state must come back out of the data.
+
+Recomputes the half-day and full-day price spans from the equipment rows (excluding the add_ons
+category) and the deposit from settings.deposit_flat, then requires the page to state exactly
+those and nothing that contradicts them. Also requires visible Q&A to equal FAQPage mainEntity,
+requires no skipped heading level, and -- because this is a funnel page -- requires the form's
+submit button to still appear BEFORE the Q&A heading in the document, so depth can never be
+added above the form.
+
+It asserts the CLAIM, not a word count, and it fails loudly when the section it audits is gone.
+"""
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+
+PORT = sys.argv[1]
+CONTAINER = os.environ.get("BM_GATE_NAME") or "bounceman-web-1"
+
+page = subprocess.run(["curl", "-s", "-m", "25", "http://127.0.0.1:%s/booking" % PORT],
+                      capture_output=True, text=True).stdout
+
+NODE = (
+    'const db=require("/app/node_modules/better-sqlite3")("/app/data/bounceman.db",{readonly:true});'
+    'const rows=db.prepare("SELECT category, price_4hr, price_daily FROM equipment'
+    ' WHERE status=\'available\'").all();'
+    'const st={};for(const r of db.prepare("SELECT key,value FROM settings").all())st[r.key]=r.value;'
+    'console.log(JSON.stringify({rows:rows,settings:st}))'
+)
+raw = subprocess.run(["docker", "exec", CONTAINER, "node", "-e", NODE],
+                     capture_output=True, text=True).stdout.strip()
+
+bad = 0
+problems = []
+
+
+def fail(msg):
+    global bad
+    bad += 1
+    problems.append(msg)
+
+
+text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", page, flags=re.S | re.I)
+text = re.sub(r"</?(p|div|li|ul|ol|h[1-6]|section|br|tr|td)\b[^>]*>", ". ", text, flags=re.I)
+text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+text = re.sub(r"\s*\.(?:\s*\.)+", ". ", text)
+text = re.sub(r"\s+", " ", text)
+
+QA_HEADING = "Before you pick a date"
+
+try:
+    data = json.loads(raw)
+except Exception as exc:
+    data = None
+    fail("could not read equipment and settings from the container (%s) -- a gate that cannot "
+         "see the data cannot check a figure derived from it" % exc)
+
+if not page or len(page) < 2000:
+    fail("could not fetch /booking from the gate container (%d bytes)" % len(page))
+
+if QA_HEADING not in page:
+    fail("/booking no longer carries the %r section -- the depth this gate audits is gone, "
+         "which is a failure and not a pass" % QA_HEADING)
+
+if data and page and QA_HEADING in page:
+    fleet = [r for r in data["rows"] if str(r.get("category") or "") != "add_ons"]
+    if len(fleet) < 5:
+        fail("only %d non-add-on units available -- the price bands would be meaningless"
+             % len(fleet))
+    else:
+        def span(col):
+            vals = [float(r[col]) for r in fleet if r.get(col) and float(r[col]) > 0]
+            return (int(round(min(vals))), int(round(max(vals)))) if vals else None
+
+        half, day = span("price_4hr"), span("price_daily")
+        # SCOPED TO THE Q&A SECTION, NOT TO EVERYTHING AFTER ITS HEADING. The first version
+        # sliced from the heading to the end of the document, so the trust strip's insurance
+        # figures ($100,000 / $250,000 / $1,000,000 -- all true, all published, none of them
+        # mine) came back as three "figure the data does not support" findings. The page was
+        # correct and the instrument was not.
+        qa_text = text.split(QA_HEADING, 1)[1].split("Licensed, registered and insured", 1)[0]
+        if len(qa_text.split()) < 120:
+            fail("the %r section came out as %d words -- the probe is reading the wrong slice, "
+                 "or the answers are gone" % (QA_HEADING, len(qa_text.split())))
+
+        for label, pair in (("half day", half), ("full day", day)):
+            if not pair:
+                continue
+            lo, hi = pair
+            if not re.search(r"\$%d\b" % lo, qa_text) or not re.search(r"\$%d\b" % hi, qa_text):
+                fail("the %s band runs $%d to $%d across the %d available units and /booking "
+                     "does not state both ends" % (label, lo, hi, len(fleet)))
+
+        if not re.search(r"\b%d\b\s+units" % len(fleet), qa_text):
+            fail("%d non-add-on units are available and /booking does not state that count"
+                 % len(fleet))
+
+        # NO FIGURE THE DATA DOES NOT SUPPORT. Every dollar amount in the Q&A must be one of
+        # the recomputed band ends or the real deposit -- this is what caught a hardcoded
+        # count on /contact and a bogus saving on /packages.
+        deposit = int(round(float(data["settings"].get("deposit_flat") or 50)))
+        allowed = {deposit}
+        for pair in (half, day):
+            if pair:
+                allowed.update(pair)
+        for m in re.finditer(r"\$\s*([0-9][0-9,]*)", qa_text):
+            val = int(m.group(1).replace(",", ""))
+            if val not in allowed:
+                fail("/booking states $%d in its answers, which is neither the deposit nor a "
+                     "band end (%s)" % (val, ", ".join("$%d" % v for v in sorted(allowed))))
+
+        if not re.search(r"\$%d\b" % deposit, qa_text):
+            fail("the checkout charges a flat $%d deposit and /booking does not state it"
+                 % deposit)
+
+        # THE FIGURES THE CODE DOES NOT HONOUR MUST STAY OFF THE PAGE. settings carries
+        # deposit_percent and booking_lead_hours; nothing reads either, so neither may be
+        # quoted back at the customer as a rule.
+        lead = str(data["settings"].get("booking_lead_hours") or "").strip()
+        if lead and re.search(r"\b%s\s*hours?\b[^.]{0,40}(notice|advance|ahead)" % re.escape(lead),
+                              qa_text, re.I):
+            fail("/booking claims %s hours' notice, but booking_lead_hours is read by no code -- "
+                 "the calendar's only limit is today's date" % lead)
+        pct = str(data["settings"].get("deposit_percent") or "").strip()
+        if pct and re.search(r"\b%s\s*%%" % re.escape(pct), qa_text):
+            fail("/booking states a %s%% deposit, but every charge path uses the flat amount"
+                 % pct)
+
+        # A FUNNEL PAGE MUST NOT GROW ABOVE ITS FORM.
+        submit = page.find("See Available Equipment")
+        qa_at = page.find(QA_HEADING)
+        if submit < 0:
+            fail("/booking no longer renders its submit button -- the funnel is broken")
+        elif qa_at < submit:
+            fail("/booking renders the %r section ABOVE the submit button, pushing the form "
+                 "down the page" % QA_HEADING)
+
+# visible Q&A vs FAQPage parity, scoped to the Q&A section so no other heading ending in "?"
+# can be counted.
+qa_html = page.split(QA_HEADING, 1)[1].split("</section>", 1)[0] if QA_HEADING in page else ""
+visible = len(re.findall(r"<h3[^>]*>[^<]*\?</h3>", qa_html, re.I))
+schema_n = 0
+for m in re.finditer(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+    try:
+        obj = json.loads(m.group(1))
+    except Exception:
+        continue
+    if isinstance(obj, dict) and obj.get("@type") == "FAQPage":
+        schema_n += len(obj.get("mainEntity") or [])
+if schema_n == 0:
+    fail("/booking emits no FAQPage schema")
+elif visible != schema_n:
+    fail("/booking renders %d visible question headings but declares %d in FAQPage"
+         % (visible, schema_n))
+
+levels = [int(m.group(1)) for m in re.finditer(r"<h([1-6])\b", page, re.I)]
+prev = 0
+for lv in levels:
+    if prev and lv > prev + 1:
+        fail("/booking skips a heading level: h%d follows h%d" % (lv, prev))
+        break
+    prev = lv
+
+words = len(text.split())
+for p in problems:
+    print("  R95B " + p)
+print("R95B_BAD=%d R95B_QA=%d R95B_WORDS=%d" % (bad, schema_n, words))
+R95B_PROBE_PY
+R95BOUT=$(BM_GATE_NAME="$NAME" python3 "$WORK/r95bprobe.py" "$PORT")
+printf '%s\n' "$R95BOUT" | grep '  R95B ' || true
+R95BBAD=$(printf '%s\n' "$R95BOUT" | sed -n 's/.*R95B_BAD=\([0-9]*\).*/\1/p')
+R95BQA=$(printf '%s\n' "$R95BOUT" | sed -n 's/.*R95B_QA=\([0-9]*\).*/\1/p')
+R95BW=$(printf '%s\n' "$R95BOUT" | sed -n 's/.*R95B_WORDS=\([0-9]*\).*/\1/p')
+if [ -z "$R95BBAD" ]; then
+  bad "the /booking depth probe produced no verdict -- treat as broken, not as a pass"
+elif [ "${R95BW:-0}" -lt 950 ]; then
+  bad "/booking rendered ${R95BW:-0} words -- the R95 answers are missing or empty"
+elif [ "${R95BQA:-0}" -lt 5 ]; then
+  bad "/booking declares ${R95BQA:-0} FAQPage entries, expected five"
+elif [ "$R95BBAD" = "0" ]; then
+  ok "/booking carries $R95BW words, $R95BQA answers below the form, and bands matching the rows"
+else
+  bad "$R95BBAD /booking depth problem(s) (each named above)"
+fi
+
 echo "SITEWIDE_FAILED=$FAILED"
 [ "$FAILED" -eq 0 ] || exit 1
